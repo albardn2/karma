@@ -46,6 +46,7 @@ const MODULE_NAV_KEYS: Record<string, string> = {
   "workflow-execution": "nav.workflowExecution",
   "live-map": "nav.liveMap",
   "location-tracking": "nav.locationTracking",
+  "hr": "nav.hr",
 };
 
 const ACTION_LABEL_KEYS: Record<string, string> = {

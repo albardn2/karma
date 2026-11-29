@@ -14,6 +14,7 @@ interface Employee {
   email_address?: string | null;
   full_address?: string | null;
   identification?: string | null;
+  rfid_code?: string | null;
   notes?: string | null;
 }
 
@@ -57,6 +58,7 @@ export default function EmployeesDetailScreen() {
         [t('employees.email'), x.email_address || '—'],
         [t('employees.address'), x.full_address || '—', 'text'],
         [t('employees.identification'), x.identification || '—'],
+        [t('employees.rfidCode'), x.rfid_code || '—'],
         [t('warehouses.notes'), x.notes || '—', 'text'],
       ]}
       actions={[
@@ -74,6 +76,7 @@ export default function EmployeesDetailScreen() {
                 role: x.role ?? '',
                 full_address: x.full_address ?? '',
                 identification: x.identification ?? '',
+                rfid_code: x.rfid_code ?? '',
                 notes: x.notes ?? '',
               },
             });

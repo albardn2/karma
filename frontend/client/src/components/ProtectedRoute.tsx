@@ -2,6 +2,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import Login from '@/pages/Login';
 import { AccountUnverified } from '@/components/AccountUnverified';
+import { KioskScreen } from '@/components/hr/KioskScreen';
+import { isKioskUser } from '@/lib/hr';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -36,6 +38,12 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   // rather than lock every tenant out of a newer frontend.
   if ((user as any)?.account_verified === false) {
     return <AccountUnverified />;
+  }
+
+  // Whatever URL a kiosk (HR) user opens, they get the kiosk: it stands in the
+  // facility in front of employees, so it must lead nowhere else.
+  if (isKioskUser(user)) {
+    return <KioskScreen />;
   }
 
   return <>{children}</>;

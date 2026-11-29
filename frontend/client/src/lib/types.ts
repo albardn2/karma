@@ -44,7 +44,9 @@ export enum PermissionScope {
   ACCOUNTANT = "accountant",
   OPERATOR = "operator",
   DRIVER = "driver",
-  SALES = "sales"
+  SALES = "sales",
+  // signs in the attendance kiosk; sees nothing but the kiosk
+  HR = "hr"
 }
 
 // fine-grained per-user permissions (non-admin scopes only)
@@ -278,6 +280,7 @@ export interface Employee {
   notes?: string;
   role?: EmployeeRole;
   image?: string;
+  rfid_code?: string | null;
   created_by_uuid?: string;
   created_at: string;
   is_deleted: boolean;
@@ -292,6 +295,7 @@ export interface EmployeeFormData {
   notes?: string | null;
   role?: EmployeeRole;
   image?: string | null;
+  rfid_code?: string | null;
 }
 
 export interface EmployeeUpdateData {
@@ -303,6 +307,7 @@ export interface EmployeeUpdateData {
   notes?: string | null;
   role?: EmployeeRole;
   image?: string | null;
+  rfid_code?: string | null;
 }
 
 export interface EmployeeFilters {

@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { ArrowLeft, User, Mail, Phone, Calendar, MapPin, Copy, Edit, Trash2, StickyNote, Image as ImageIcon, IdCard, DollarSign } from "lucide-react";
+import { ArrowLeft, User, Mail, Phone, Calendar, MapPin, Copy, Edit, Trash2, StickyNote, Image as ImageIcon, IdCard, DollarSign, Nfc } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -389,6 +389,18 @@ export default function EmployeeDetail() {
                       </Button>
                     )}
                   </div>
+                </div>
+                <Separator />
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-muted-foreground">{t('employees.rfidCode')}</p>
+                  {employee.rfid_code ? (
+                    <div className="flex items-center gap-2">
+                      <Nfc className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm font-mono">{employee.rfid_code}</span>
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">{t('employees.noRfidCode')}</span>
+                  )}
                 </div>
                 <Separator />
                 <div className="space-y-2">

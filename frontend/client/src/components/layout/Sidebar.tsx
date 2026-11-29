@@ -33,6 +33,7 @@ import {
   Truck,
   Landmark,
   Settings,
+  Nfc,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -54,6 +55,8 @@ const navigation = [
   { key: "nav.vendors", href: "/vendors", icon: Building2 },
   { key: "nav.warehouses", href: "/warehouses", icon: Warehouse },
   { key: "nav.employees", href: "/employees", icon: UserCheck },
+  // attendance kiosk + (admin-only) analytics; module id "hr" from the href
+  { key: "nav.hr", href: "/hr", icon: Nfc },
   { key: "nav.users", href: "/users", icon: UserCheck },
   { key: "nav.vehicles", href: "/vehicles", icon: Car },
   { key: "nav.trips", href: "/trips", icon: Truck },

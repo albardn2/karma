@@ -284,6 +284,17 @@
             ]
         }
     },
+    "hr": {
+        "modules": [
+            "hr"
+        ],
+        "endpoints": {
+            "attendance": [
+                "create",
+                "read"
+            ]
+        }
+    },
     "operation_manager": {
         "modules": [
             "customers",

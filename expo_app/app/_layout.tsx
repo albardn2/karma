@@ -12,16 +12,20 @@ import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { LocationTrackingProvider } from '@/contexts/LocationTrackingContext';
 import { AccountUnverifiedNotice } from '@/components/AccountUnverifiedNotice';
+import { KioskScreen } from '@/components/attendance/KioskScreen';
+import { isKioskUser } from '@/utils/attendance';
 import { AssistantFab } from '@/components/assistant/AssistantFab';
 import { queryClient } from '@/utils/queryClient';
 
 function NavigationContent() {
-  const { isAuthenticated, loading, isVerified } = useAuth();
+  const { isAuthenticated, loading, isVerified, user } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
     if (loading) return;
+    // the kiosk renders instead of the navigator, so there is nothing to route
+    if (isAuthenticated && isKioskUser(user?.permission_scope)) return;
 
     // the screens a signed-out user may be on
     const inAuthGroup = segments[0] === 'login' || segments[0] === 'signup';
@@ -31,7 +35,7 @@ function NavigationContent() {
     } else if (isAuthenticated && inAuthGroup) {
       router.replace('/(tabs)');
     }
-  }, [isAuthenticated, loading, segments]);
+  }, [isAuthenticated, loading, segments, user?.permission_scope]);
 
   if (loading) {
     return (
@@ -54,6 +58,13 @@ function NavigationContent() {
   // none of their fetch-on-mount effects fire against an API that would 403.
   if (isAuthenticated && !isVerified) {
     return <AccountUnverifiedNotice />;
+  }
+
+  // The kiosk replaces the navigator for an HR user, for the same reason as the
+  // notice above: no deep link can reach another screen. The device stands in
+  // front of employees, so it must lead nowhere but the scan panel.
+  if (isAuthenticated && isKioskUser(user?.permission_scope)) {
+    return <KioskScreen />;
   }
 
   return (

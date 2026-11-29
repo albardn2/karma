@@ -32,6 +32,8 @@ export default function EmployeeFormScreen() {
     },
     { name: 'full_address', label: t('employees.address') },
     { name: 'identification', label: t('employees.identification') },
+    // a USB RFID reader types the code; its trailing Enter only ends the field
+    { name: 'rfid_code', label: t('employees.rfidCode'), placeholder: t('employees.rfidCodePlaceholder') },
     { name: 'notes', label: t('warehouses.notes'), kind: 'multiline' },
   ];
 
