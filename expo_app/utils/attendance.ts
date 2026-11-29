@@ -21,6 +21,20 @@ export interface KioskToday {
   events: KioskEvent[];
 }
 
+export interface AttendanceEntry {
+  uuid: string;
+  employee_uuid: string;
+  scanned_at: string;
+  business_day: string;
+  direction: AttendanceDirection;
+  source: 'kiosk' | 'manual';
+  note: string | null;
+  recorded_by: string | null;
+  voided_at: string | null;
+  voided_by: string | null;
+  void_reason: string | null;
+}
+
 export interface AttendancePolicy {
   work_start: string;
   work_end: string;

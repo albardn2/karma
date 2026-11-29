@@ -19,6 +19,7 @@ import {
   type AttendancePeriod,
 } from "@/lib/hr";
 import { AttendancePolicyDialog } from "@/components/hr/AttendancePolicyDialog";
+import { AttendanceCorrectionsDialog } from "@/components/hr/AttendanceCorrectionsDialog";
 
 type RangePreset = "thisWeek" | "thisMonth" | "lastMonth" | "custom";
 const SATURDAY = 6; // JS getUTCDay()
@@ -133,7 +134,16 @@ function PeriodTable({ period, single }: { period: AttendancePeriod; single: boo
               const absent = single && r.days_absent > 0;
               return (
                 <TableRow key={r.employee_uuid} className={absent ? "text-red-700" : undefined}>
-                  <TableCell className="font-medium">{r.full_name}</TableCell>
+                  <TableCell className="font-medium">
+                    <div className="flex items-center gap-1">
+                      <span>{r.full_name}</span>
+                      <AttendanceCorrectionsDialog
+                        employeeUuid={r.employee_uuid}
+                        employeeName={r.full_name}
+                        initialDay={single ? period.start : period.end}
+                      />
+                    </div>
+                  </TableCell>
                   {single ? (
                     <>
                       <TableCell className="font-mono">

@@ -1555,8 +1555,11 @@ class Employee(Base):
 
 
 class AttendanceEvent(Base):
-    """One accepted card scan at the facility. Append-only: corrections are new
-    rows, never edits, so the record of who scanned when stays intact."""
+    """One attendance entry: a card scan at the kiosk, or an admin's manual entry.
+
+    A row's facts are never edited. An admin corrects attendance by adding a manual
+    row or by voiding a wrong one; a voided row stays, with who voided it and why,
+    and is left out of the in/out rule, the kiosk list and analytics."""
     __tablename__ = "attendance_event"
     __table_args__ = (
         Index("ix_attendance_event_account_day", "account_uuid", "business_day"),
@@ -1578,6 +1581,11 @@ class AttendanceEvent(Base):
     rfid_code = Column(String(128), nullable=True)
     recorded_by_uuid = Column(String(36), ForeignKey('user.uuid'), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    # why an admin added a manual entry
+    note = Column(Text, nullable=True)
+    voided_at = Column(DateTime, nullable=True)
+    voided_by_uuid = Column(String(36), ForeignKey('user.uuid'), nullable=True)
+    void_reason = Column(Text, nullable=True)
 
     employee = relationship("Employee")
 

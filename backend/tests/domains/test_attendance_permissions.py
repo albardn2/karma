@@ -12,7 +12,12 @@ from flask import Flask, g
 from flask_jwt_extended import JWTManager, create_access_token
 
 from app.domains.attendance.tenancy import require_account
-from app.dto.attendance import AnalyticsRead, AttendanceGroupBy, AttendancePolicyRead, KioskToday
+from app.dto.attendance import (
+    AnalyticsRead,
+    AttendanceGroupBy,
+    AttendancePolicyRead,
+    KioskToday,
+)
 from app.entrypoint.routes.attendance import routes as attendance_routes
 from app.entrypoint.routes.common import permissions as perms
 from app.entrypoint.routes.common.errors import BadRequestError, register_error_handlers
@@ -64,6 +69,7 @@ def client(monkeypatch):
                         lambda uow, params, now: AnalyticsRead(
                             start=params.start, end=params.end, group_by=params.group_by,
                             policy=POLICY, periods=[]))
+    monkeypatch.setattr(attendance_routes, "list_entries", lambda uow, params: [])
     monkeypatch.setattr(perms, "role_overrides", lambda: {})
 
     app = Flask(__name__)
@@ -83,12 +89,13 @@ def client(monkeypatch):
 
     test_client = app.test_client()
 
-    def get(path, role):
+    def call(path, role, method="GET", body=None):
         with app.app_context():
             token = create_access_token(identity="user-1", additional_claims={"scopes": [role]})
-        return test_client.get(path, headers={"Authorization": f"Bearer {token}"})
+        return test_client.open(path, method=method, json=body,
+                                headers={"Authorization": f"Bearer {token}"})
 
-    return get
+    return call
 
 
 ANALYTICS = "/attendance/analytics?start=2026-11-01&end=2026-11-30&group_by=week"
@@ -101,6 +108,28 @@ def test_the_kiosk_list_is_open_to_hr(client):
 @pytest.mark.parametrize("path", [ANALYTICS, "/attendance/policy"])
 def test_analytics_and_policy_are_closed_to_hr(client, path):
     assert client(path, HR).status_code == 403
+
+
+MANUAL_ENTRY = {"employee_uuid": "e", "day": "2026-11-29", "time": "16:00",
+                "direction": "out", "note": "forgot to scan"}
+ENTRIES = "/attendance/entries?employee_uuid=e&start=2026-11-29&end=2026-11-29"
+
+
+@pytest.mark.parametrize("path, method, body", [
+    (ENTRIES, "GET", None),
+    ("/attendance/entries", "POST", MANUAL_ENTRY),
+    ("/attendance/entries/some-entry/void", "POST", {"reason": "wrong card"}),
+])
+def test_corrections_are_closed_to_hr(client, path, method, body):
+    """HR's preset grants attendance `create`, which is what a POST maps to at the
+    chokepoint; the admin-only decorator is what keeps corrections out of reach."""
+    assert client(path, HR, method, body).status_code == 403
+
+
+def test_the_corrections_list_is_open_to_admins(client):
+    response = client(ENTRIES, ADMIN)
+    assert response.status_code == 200
+    assert response.get_json() == {"entries": []}
 
 
 def test_analytics_are_open_to_admins(client):

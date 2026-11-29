@@ -55,6 +55,7 @@ def _latest_scan_on(session, account_uuid: str, employee_uuid: str, day) -> Atte
             AttendanceEvent.account_uuid == account_uuid,
             AttendanceEvent.employee_uuid == employee_uuid,
             AttendanceEvent.business_day == day,
+            AttendanceEvent.voided_at.is_(None),
         )
         .order_by(AttendanceEvent.scanned_at.desc())
         .first()
@@ -113,6 +114,7 @@ def scans_today(uow, now: datetime) -> KioskToday:
         .filter(
             AttendanceEvent.account_uuid == account_uuid,
             AttendanceEvent.business_day == day,
+            AttendanceEvent.voided_at.is_(None),
         )
         .order_by(AttendanceEvent.scanned_at.desc())
         .limit(TODAY_LIMIT)

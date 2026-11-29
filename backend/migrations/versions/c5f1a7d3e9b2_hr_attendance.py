@@ -1,5 +1,6 @@
-"""HR attendance: an RFID card per employee, an append-only scan log, and a
-per-company working-hours policy.
+"""HR attendance: an RFID card per employee, a log of scans and admin manual
+entries (wrong ones are voided, never deleted), and a per-company working-hours
+policy.
 
 Revision ID: c5f1a7d3e9b2
 Revises: b3d9e1f4a2c7
@@ -36,6 +37,10 @@ def upgrade():
         sa.Column("rfid_code", sa.String(length=128), nullable=True),
         sa.Column("recorded_by_uuid", sa.String(length=36), sa.ForeignKey("user.uuid"), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
+        sa.Column("note", sa.Text(), nullable=True),
+        sa.Column("voided_at", sa.DateTime(), nullable=True),
+        sa.Column("voided_by_uuid", sa.String(length=36), sa.ForeignKey("user.uuid"), nullable=True),
+        sa.Column("void_reason", sa.Text(), nullable=True),
         sa.CheckConstraint("direction IN ('in', 'out')", name="ck_attendance_event_direction"),
     )
     op.create_index("ix_attendance_event_account_day", "attendance_event",

@@ -100,8 +100,9 @@ function Fact({ label, value, tone }: { label: string; value: string; tone?: 'ba
   );
 }
 
-function EmployeeRow({ row, single }: { row: EmployeePeriod; single: boolean }) {
+function EmployeeRow({ row, single, day }: { row: EmployeePeriod; single: boolean; day: string }) {
   const { t } = useLanguage();
+  const router = useRouter();
   const duration = useDuration();
   const absent = single && row.days_absent > 0;
   const late = row.days_late
@@ -112,10 +113,24 @@ function EmployeeRow({ row, single }: { row: EmployeePeriod; single: boolean }) 
   const missing = row.missing_out_days ? (single ? t('hr.yes') : String(row.missing_out_days)) : '—';
   return (
     <View style={styles.employee}>
-      <ThemedText style={[styles.employeeName, absent && styles.bad]}>
-        {row.full_name}
-        {absent ? ` · ${t('hr.absent')}` : ''}
-      </ThemedText>
+      <View style={styles.employeeHead}>
+        <ThemedText style={[styles.employeeName, absent && styles.bad]}>
+          {row.full_name}
+          {absent ? ` · ${t('hr.absent')}` : ''}
+        </ThemedText>
+        <TouchableOpacity
+          hitSlop={8}
+          onPress={() =>
+            router.push({
+              pathname: '/hr/corrections',
+              params: { employee_uuid: row.employee_uuid, name: row.full_name, day },
+            })
+          }
+          testID={`hr-corrections-${row.employee_uuid}`}
+        >
+          <ThemedText style={styles.link}>{t('hr.corrections')}</ThemedText>
+        </TouchableOpacity>
+      </View>
       <View style={styles.facts}>
         {single ? (
           <>
@@ -144,7 +159,7 @@ function PeriodBlock({ period }: { period: AttendancePeriod }) {
     <View style={styles.block}>
       <ThemedText style={styles.blockTitle}>{title}</ThemedText>
       {period.rows.map((r) => (
-        <EmployeeRow key={r.employee_uuid} row={r} single={single} />
+        <EmployeeRow key={r.employee_uuid} row={r} single={single} day={period.end} />
       ))}
     </View>
   );
@@ -278,7 +293,8 @@ const styles = StyleSheet.create({
   block: { backgroundColor: '#fff', borderRadius: 12, padding: 14, gap: 10 },
   blockTitle: { fontSize: 14, fontWeight: '700', color: '#111827', textAlign: 'left' },
   employee: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#e5e7eb', paddingTop: 10, gap: 6 },
-  employeeName: { fontSize: 15, fontWeight: '600', color: '#111827', textAlign: 'left' },
+  employeeHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  employeeName: { flex: 1, fontSize: 15, fontWeight: '600', color: '#111827', textAlign: 'left' },
   facts: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 6 },
   fact: { width: '33%', paddingEnd: 6 },
   factLabel: { fontSize: 11, color: '#6b7280', textAlign: 'left' },

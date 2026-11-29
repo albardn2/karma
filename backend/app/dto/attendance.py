@@ -58,6 +58,58 @@ class KioskToday(BaseModel):
     events: List[KioskEventRead]
 
 
+# Longest range the corrections list may cover for one employee.
+MAX_ENTRY_LIST_DAYS = 62
+NOTE_MAX_LENGTH = 500
+
+
+class ManualEntryCreate(BaseModel):
+    """An entry an admin adds by hand, e.g. a check-out the employee forgot to scan.
+    `day` and `time` are the Damascus calendar day and wall-clock time."""
+    model_config = ConfigDict(extra="forbid")
+    employee_uuid: str
+    day: date
+    time: time
+    direction: AttendanceDirection
+    note: str = Field(min_length=1, max_length=NOTE_MAX_LENGTH)
+
+
+class VoidRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=NOTE_MAX_LENGTH)
+
+
+class EntryListParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    employee_uuid: str
+    start: date
+    end: date
+
+    @pydantic.model_validator(mode="after")
+    def valid_range(cls, values):
+        if values.end < values.start:
+            raise ValueError("end must not be before start")
+        if (values.end - values.start).days + 1 > MAX_ENTRY_LIST_DAYS:
+            raise ValueError(f"the range may cover at most {MAX_ENTRY_LIST_DAYS} days")
+        return values
+
+
+class EntryRead(BaseModel):
+    """An entry as an admin reviews it: voided ones included, with who did what."""
+    model_config = ConfigDict(extra="forbid")
+    uuid: str
+    employee_uuid: str
+    scanned_at: UtcDateTime
+    business_day: date
+    direction: AttendanceDirection
+    source: AttendanceSource
+    note: Optional[str]
+    recorded_by: Optional[str]
+    voided_at: Optional[UtcDateTime]
+    voided_by: Optional[str]
+    void_reason: Optional[str]
+
+
 class AttendancePolicyBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     work_start: time

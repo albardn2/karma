@@ -219,6 +219,7 @@ def fetch_scan_rows(session, account_uuid: str, start: date, end: date,
         AttendanceEvent.account_uuid == account_uuid,
         AttendanceEvent.business_day >= start,
         AttendanceEvent.business_day <= end,
+        AttendanceEvent.voided_at.is_(None),
     )
     if employee_uuid:
         query = query.filter(AttendanceEvent.employee_uuid == employee_uuid)
