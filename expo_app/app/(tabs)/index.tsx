@@ -46,6 +46,7 @@ const ALL_MENU_ITEMS: MenuItem[] = [
   { id: 9, titleKey: 'menu.vendors', icon: '🏭', section: 'vendors', color: '#b45309', module: 'vendors' },
   { id: 10, titleKey: 'menu.warehouses', icon: '🏬', section: 'warehouses', color: '#0f766e', module: 'warehouses' },
   { id: 11, titleKey: 'menu.employees', icon: '🧑‍🔧', section: 'employees', color: '#be185d', module: 'employees' },
+  { id: 26, titleKey: 'menu.hr', icon: '🪪', section: 'hr', color: '#0e7490', module: 'hr' },
   { id: 12, titleKey: 'menu.vehicles', icon: '🚐', section: 'vehicles', color: '#4338ca', module: 'vehicles' },
   { id: 13, titleKey: 'menu.financialAccounts', icon: '🏦', section: 'financial_accounts', color: '#065f46', module: 'financial-accounts' },
   { id: 14, titleKey: 'menu.expenses', icon: '🧾', section: 'expenses', color: '#c2410c', module: 'expenses' },
