@@ -9,6 +9,8 @@ from app.adapters.unit_of_work._abstract_unit_of_work import AbstractUnitOfWork
 from app.adapters.repositories.material_repository import MaterialRepository
 from app.adapters.repositories.vendor_repository import VendorRepository
 from app.adapters.repositories.employee_repository import EmployeeRepository
+from app.adapters.repositories.attendance_event_repository import AttendanceEventRepository
+from app.adapters.repositories.attendance_policy_repository import AttendancePolicyRepository
 from app.adapters.repositories.expense_repository import ExpenseRepository
 from app.adapters.repositories.fixed_asset_repository import FixedAssetRepository
 from app.adapters.repositories.pricing_repository import PricingRepository
@@ -112,6 +114,8 @@ class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
         self.material_repository = MaterialRepository(session=self.session, account_uuid=self.account_uuid)
         self.vendor_repository = VendorRepository(session=self.session, account_uuid=self.account_uuid)
         self.employee_repository = EmployeeRepository(session=self.session, account_uuid=self.account_uuid)
+        self.attendance_event_repository = AttendanceEventRepository(session=self.session, account_uuid=self.account_uuid)
+        self.attendance_policy_repository = AttendancePolicyRepository(session=self.session, account_uuid=self.account_uuid)
         self.expense_repository = ExpenseRepository(session=self.session, account_uuid=self.account_uuid)
         self.fixed_asset_repository = FixedAssetRepository(session=self.session, account_uuid=self.account_uuid)
         self.pricing_repository = PricingRepository(session=self.session, account_uuid=self.account_uuid)

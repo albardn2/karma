@@ -103,6 +103,8 @@ import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import Support from "@/pages/Support";
 import SuperAdmin from "@/pages/SuperAdmin";
 import DataBrowser from "@/pages/DataBrowser";
+import Hr from "@/pages/Hr";
+import { isKioskUser } from "@/lib/hr";
 
 function HomeRoute() {
   // "/" is the public landing page for visitors and, for signed-in users,
@@ -223,6 +225,7 @@ function Router() {
       <Route path="/reports" component={() => <ProtectedRoute><Reports /></ProtectedRoute>} />
       <Route path="/live-map" component={() => <ProtectedRoute><LiveMap /></ProtectedRoute>} />
       <Route path="/location-tracking" component={() => <ProtectedRoute><SuperAdmin /></ProtectedRoute>} />
+      <Route path="/hr" component={() => <ProtectedRoute><Hr /></ProtectedRoute>} />
       <Route path="/super-admin" component={() => <ProtectedRoute><SuperAdmin /></ProtectedRoute>} />
       <Route path="/accounts-admin" component={() => <ProtectedRoute><SuperAdmin /></ProtectedRoute>} />
       {/* read-only raw table viewer: IT Admin (it_support), admin, superuser — enforced by the API */}
@@ -243,6 +246,8 @@ function AssistantMount() {
   const { user, isAuthenticated } = useAuth();
   const [location] = useLocation();
   if (!isAuthenticated || !user || ASSISTANT_HIDDEN_PATHS.includes(location)) return null;
+  // the attendance kiosk faces employees and offers nothing beyond scanning
+  if (isKioskUser(user)) return null;
   const company = (user as any)?.impersonating_company ?? "";
   return <AssistantWidget key={`${user.uuid}:${company}`} />;
 }

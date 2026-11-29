@@ -46,7 +46,9 @@ export enum PermissionScope {
   DRIVER = "driver",
   SALES = "sales",
   // labelled "IT Admin"; grants only the read-only Data Browser (admins have it too)
-  IT_SUPPORT = "it_support"
+  IT_SUPPORT = "it_support",
+  // signs in the attendance kiosk; sees nothing but the kiosk
+  HR = "hr"
 }
 
 // fine-grained per-user permissions (non-admin scopes only)
@@ -280,6 +282,7 @@ export interface Employee {
   notes?: string;
   role?: EmployeeRole;
   image?: string;
+  rfid_code?: string | null;
   created_by_uuid?: string;
   created_at: string;
   is_deleted: boolean;
@@ -294,6 +297,7 @@ export interface EmployeeFormData {
   notes?: string | null;
   role?: EmployeeRole;
   image?: string | null;
+  rfid_code?: string | null;
 }
 
 export interface EmployeeUpdateData {
@@ -305,6 +309,7 @@ export interface EmployeeUpdateData {
   notes?: string | null;
   role?: EmployeeRole;
   image?: string | null;
+  rfid_code?: string | null;
 }
 
 export interface EmployeeFilters {

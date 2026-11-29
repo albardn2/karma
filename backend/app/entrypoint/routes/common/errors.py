@@ -89,6 +89,8 @@ def register_error_handlers(app):
                 "This currency already has a non-external financial account. "
                 "Only one is allowed per currency."
             )
+        elif 'uq_employee_account_rfid_code' in detail:
+            message = "This card is already assigned to another employee"
         return jsonify({"error": message}), 409
 
     @app.errorhandler(404)

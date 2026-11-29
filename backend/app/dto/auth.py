@@ -30,6 +30,9 @@ class PermissionScope(str, Enum):
     # admin and superuser) — and has no role preset, so on its own it reaches no
     # other resource.
     IT_SUPPORT = "it_support"
+    # signs in the facility's attendance kiosk: records card scans and shows
+    # today's list, nothing else; see ROLE_OVERRIDES in scripts/gen_role_presets.py
+    HR = "hr"
 
 class UserPermissions(BaseModel):
     """Fine-grained ACL for a non-admin user: frontend menu modules plus

@@ -4,14 +4,14 @@ Browser, with which filters, and when.
 New table only; no existing rows are touched.
 
 Revision ID: e5a8c1d3b7f2
-Revises: b3d9e1f4a2c7
+Revises: c5f1a7d3e9b2
 """
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "e5a8c1d3b7f2"
-down_revision = "b3d9e1f4a2c7"
+down_revision = "c5f1a7d3e9b2"
 branch_labels = None
 depends_on = None
 

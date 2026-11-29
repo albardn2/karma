@@ -130,6 +130,7 @@ export const en: Record<string, string> = {
   'users.res_customer_order_item': 'Customer Order Items',
   'users.res_dashboard': 'Dashboard',
   'users.res_debit_note_item': 'Debit Note Items',
+  'users.res_attendance': 'Attendance',
   'users.res_employee': 'Employees',
   'users.res_exchange_rate': 'Exchange Rates',
   'users.res_expense': 'Expenses',
@@ -173,6 +174,7 @@ export const en: Record<string, string> = {
   'enum.sales_associate': 'Sales Associate',
   'enum.sales_manager': 'Sales Manager',  'enum.warehouse_keeper': 'Warehouse Keeper',
   'enum.it_support': 'IT Admin',
+  'enum.hr': 'HR (attendance kiosk)',
 
   'enum.sales': 'Sales',
   'users.adminFullAccess': 'Administrators have full access to everything — no checklist needed.',
@@ -326,6 +328,7 @@ export const ar: Record<string, string> = {
   'users.res_customer_order_item': 'بنود طلبات العملاء',
   'users.res_dashboard': 'لوحة التحكم',
   'users.res_debit_note_item': 'إشعارات مدينة',
+  'users.res_attendance': 'الحضور والانصراف',
   'users.res_employee': 'الموظفون',
   'users.res_exchange_rate': 'أسعار الصرف',
   'users.res_expense': 'المصاريف',
@@ -369,6 +372,7 @@ export const ar: Record<string, string> = {
   'enum.sales_associate': 'مندوب مبيعات',
   'enum.sales_manager': 'مدير مبيعات',  'enum.warehouse_keeper': 'أمين مستودع',
   'enum.it_support': 'مسؤول تقنية المعلومات',
+  'enum.hr': 'موارد بشرية (جهاز الحضور)',
 
   'enum.sales': 'مبيعات',
   'users.adminFullAccess': 'لمديري النظام صلاحية كاملة على كل شيء — لا حاجة لقائمة صلاحيات.',

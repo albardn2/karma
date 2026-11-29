@@ -16,6 +16,7 @@ import * as customerOrders from './translations/customerOrders';
 import * as vendors from './translations/vendors';
 import * as warehouses from './translations/warehouses';
 import * as employees from './translations/employees';
+import * as hr from './translations/hr';
 import * as users from './translations/users';
 import * as vehicles from './translations/vehicles';
 import * as trips from './translations/trips';
@@ -59,6 +60,7 @@ const modules = [
   vendors,
   warehouses,
   employees,
+  hr,
   users,
   vehicles,
   trips,
