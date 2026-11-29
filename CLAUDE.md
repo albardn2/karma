@@ -109,7 +109,12 @@ ACL → route decorators `@jwt_required()` + `@scopes_required(...)` → route b
 ## Auth & roles
 - Login `POST /auth/login` with `{"username_or_email", "password"}` → JWT (24h). `User.permission_scope` is a
   comma-separated role list. Roles: `PermissionScope` in `app/dto/auth.py` (`superuser`, `admin`,
-  `operation_manager`, `accountant`, `operator`, `driver`, `sales`, `sales_associate`, `sales_manager`, `warehouse_keeper`).
+  `operation_manager`, `accountant`, `operator`, `driver`, `sales`, `sales_associate`, `sales_manager`, `warehouse_keeper`,
+  `it_support`).
+- `it_support` ("IT Admin") grants only the read-only Data Browser (`/data-browser`, gated by
+  `data_browser_access_required` in `common/auth.py`, which also admits `admin` and `superuser`). It has no preset,
+  so it reaches nothing else. Never give a role a
+  value containing `admin` or `superuser`: many client checks use `scope.includes('admin')`.
 - `superuser` = platform owner (cross-tenant, `/super-admin`, can impersonate). `admin` = tenant admin. Both bypass the ACL.
 - Everyone else gets fine-grained CRUD per blueprint: their own checklist or the role preset from
   `app/entrypoint/routes/common/role_presets.json` (baseline, overridable from Super Admin). Enforced in
@@ -146,8 +151,9 @@ ACL → route decorators `@jwt_required()` + `@scopes_required(...)` → route b
   `tests/entrypoint/routes/test_*.py` (2025-era) returning 401, because their tokens name users that don't
   exist and the chokepoint now rejects those. Plus 5 in `test_transaction_domain.py` (stale DTO fields) and a
   flaky `test_lot_id_generation.py`. There is no CI test job, so nothing catches regressions automatically.
-- `npm run check` in `frontend/` fails today with 4 errors in `server/storage.ts` and `server/vite.ts` (legacy
-  Express/drizzle code). `npx expo lint` has 2 errors in `app/assistant.tsx`, and `expo_app` tsc has 9 (mostly test typings).
+- `npm run check` in `frontend/` fails today with 61 errors across ~26 files, `server/` and many `client/src` pages
+  included. Compare against a clean checkout rather than expecting zero. `npx expo lint` has 2 errors in
+  `app/assistant.tsx`, and `expo_app` tsc has 9 (7 in test typings).
 - `frontend/server/` and `shared/schema.ts` (drizzle, passport, sessions) are leftover scaffolding. The real API
   is Flask, so don't add server logic there.
 - macOS AirPlay Receiver holds port 5000. Turn it off, or the API container can't bind.
