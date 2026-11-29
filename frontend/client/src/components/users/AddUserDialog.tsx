@@ -69,6 +69,11 @@ export function AddUserDialog({ permissionScopes }: AddUserDialogProps) {
         ),
       });
       setPermissionsOpen(true);
+    } else {
+      // A role with no preset (admins; it_support, which grants only the Data
+      // Browser) must not inherit the checklist of a role picked a moment ago, or
+      // that previous role's grants would be saved onto this user.
+      setPermissions({ modules: [], endpoints: {} });
     }
   };
   const { toast } = useToast();

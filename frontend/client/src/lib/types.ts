@@ -44,7 +44,9 @@ export enum PermissionScope {
   ACCOUNTANT = "accountant",
   OPERATOR = "operator",
   DRIVER = "driver",
-  SALES = "sales"
+  SALES = "sales",
+  // labelled "IT Admin"; grants only the read-only Data Browser (admins have it too)
+  IT_SUPPORT = "it_support"
 }
 
 // fine-grained per-user permissions (non-admin scopes only)

@@ -43,6 +43,7 @@ from app.adapters.repositories.trip_repository import TripRepository
 from app.adapters.repositories.trip_stop_repository import TripStopRepository
 from app.adapters.repositories.vehicle_inventory_repository import VehicleInventoryRepository
 from app.adapters.repositories.vehicle_inventory_event_repository import VehicleInventoryEventRepository
+from app.adapters.repositories.data_browser_audit_repository import DataBrowserAuditRepository
 
 SQLALCHEMY_DATABASE_URI = os.getenv("SQLALCHEMY_DATABASE_URI")  # type: ignore
 
@@ -145,6 +146,7 @@ class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
         self.trip_stop_repository = TripStopRepository(session=self.session, account_uuid=self.account_uuid)
         self.vehicle_inventory_repository = VehicleInventoryRepository(session=self.session, account_uuid=self.account_uuid)
         self.vehicle_inventory_event_repository = VehicleInventoryEventRepository(session=self.session, account_uuid=self.account_uuid)
+        self.data_browser_audit_repository = DataBrowserAuditRepository(session=self.session, account_uuid=self.account_uuid)
 
         return self
 

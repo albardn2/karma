@@ -2842,3 +2842,26 @@ class AssistantPlanChange(Base):
     margin_pct = Column(Float, nullable=True)
     effective_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     created_by_uuid = Column(String(36), ForeignKey('user.uuid'), nullable=True)
+
+
+class DataBrowserAuditLog(Base):
+    """Append-only: who looked at which raw table in the read-only Data Browser,
+    with which columns, filters and sort, and when. One row per table-list load
+    and per record query (each page, filter or sort change is its own query)."""
+    __tablename__ = 'data_browser_audit_log'
+    __table_args__ = (
+        Index('ix_data_browser_audit_log_account_created', 'account_uuid', 'created_at'),
+    )
+
+    uuid = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    account_uuid = Column(String(36), ForeignKey('account.uuid'), nullable=False)
+    user_uuid = Column(String(36), ForeignKey('user.uuid'), nullable=False, index=True)
+    action = Column(String(16), nullable=False)           # list_tables | query
+    table_name = Column(String(64), nullable=True)        # NULL for list_tables
+    columns = Column(JSONB, nullable=True)
+    filters = Column(JSONB, nullable=True)
+    sort = Column(JSONB, nullable=True)
+    page = Column(Integer, nullable=True)
+    per_page = Column(Integer, nullable=True)
+    result_total = Column(Integer, nullable=True)         # matching rows (the "number of entries")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

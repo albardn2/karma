@@ -37,6 +37,7 @@ import * as workflows from './translations/workflows';
 import * as location from './translations/location';
 import * as misc from './translations/misc';
 import * as legal from './translations/legal';
+import * as dataBrowser from './translations/dataBrowser';
 
 export type Lang = 'en' | 'ar';
 
@@ -79,6 +80,7 @@ const modules = [
   location,
   misc,
   legal,
+  dataBrowser,
 ];
 
 export const translations: Record<Lang, Record<string, string>> = {

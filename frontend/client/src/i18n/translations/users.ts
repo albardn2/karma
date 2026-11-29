@@ -172,6 +172,7 @@ export const en: Record<string, string> = {
   'enum.driver': 'Driver',
   'enum.sales_associate': 'Sales Associate',
   'enum.sales_manager': 'Sales Manager',  'enum.warehouse_keeper': 'Warehouse Keeper',
+  'enum.it_support': 'IT Admin',
 
   'enum.sales': 'Sales',
   'users.adminFullAccess': 'Administrators have full access to everything — no checklist needed.',
@@ -367,6 +368,7 @@ export const ar: Record<string, string> = {
   'enum.driver': 'سائق',
   'enum.sales_associate': 'مندوب مبيعات',
   'enum.sales_manager': 'مدير مبيعات',  'enum.warehouse_keeper': 'أمين مستودع',
+  'enum.it_support': 'مسؤول تقنية المعلومات',
 
   'enum.sales': 'مبيعات',
   'users.adminFullAccess': 'لمديري النظام صلاحية كاملة على كل شيء — لا حاجة لقائمة صلاحيات.',

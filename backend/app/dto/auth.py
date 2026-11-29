@@ -23,6 +23,13 @@ class PermissionScope(str, Enum):
     SALES_MANAGER = "sales_manager"
     # أمين مستودع — stock only; see ROLE_OVERRIDES in scripts/gen_role_presets.py
     WAREHOUSE_KEEPER = "warehouse_keeper"
+    # Shown as "IT Admin". The value deliberately does not contain "admin": both
+    # clients decide admin-ness with scope.includes('admin'), so "it_admin" would
+    # have rendered the full admin menu for this role. Grants exactly one thing —
+    # the read-only Data Browser (data_browser_access_required, which also admits
+    # admin and superuser) — and has no role preset, so on its own it reaches no
+    # other resource.
+    IT_SUPPORT = "it_support"
 
 class UserPermissions(BaseModel):
     """Fine-grained ACL for a non-admin user: frontend menu modules plus

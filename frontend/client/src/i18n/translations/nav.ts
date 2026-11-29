@@ -40,6 +40,7 @@ export const en: Record<string, string> = {
   'nav.locationTracking': 'Location Tracking',
   'nav.purchase': 'Purchase',
   'nav.superAdmin': 'Super Admin',
+  'nav.dataBrowser': 'Data Browser',
 };
 
 export const ar: Record<string, string> = {
@@ -79,4 +80,5 @@ export const ar: Record<string, string> = {
   'nav.locationTracking': 'تتبع الموقع',
   'nav.purchase': 'المشتريات',
   'nav.superAdmin': 'المشرف العام',
+  'nav.dataBrowser': 'مستعرض البيانات',
 };

@@ -50,6 +50,7 @@ from app.entrypoint.routes.trip import trip_blueprint
 from app.entrypoint.routes.trip_stop import trip_stop_blueprint
 from app.entrypoint.routes.vehicle_inventory import vehicle_inventory_blueprint
 from app.entrypoint.routes.vehicle_inventory_event import vehicle_inventory_event_blueprint
+from app.entrypoint.routes.data_browser import data_browser_blueprint
 
 
 jwt = JWTManager()
@@ -375,6 +376,9 @@ def create_app(config_object=Config):
     app.register_blueprint(trip_stop_blueprint, url_prefix='/trip-stop')
     app.register_blueprint(vehicle_inventory_blueprint, url_prefix='/vehicle-inventory')
     app.register_blueprint(vehicle_inventory_event_blueprint, url_prefix='/vehicle-inventory-event')
+    # read-only raw table viewer for it_support ("IT Admin"), admin and superuser; outside
+    # RESOURCE_SET on purpose — see app/entrypoint/routes/data_browser/__init__.py
+    app.register_blueprint(data_browser_blueprint, url_prefix='/data-browser')
 
     register_error_handlers(app)
     return app
