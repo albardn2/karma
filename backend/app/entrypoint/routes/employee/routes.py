@@ -16,6 +16,7 @@ from app.entrypoint.routes.common.errors import NotFoundError
 from app.entrypoint.routes.common.errors import BadRequestError
 
 from app.dto.employee import EmployeeRole
+from app.domains.attendance.cards import ensure_card_free
 
 from app.dto.auth import PermissionScope
 from app.entrypoint.routes.common.auth import scopes_required
@@ -31,6 +32,7 @@ def create_employee():
     payload = EmployeeCreate(**request.json)
     with SqlAlchemyUnitOfWork() as uow:
         add_logged_user_to_payload(uow=uow, user_uuid=current_uuid, payload=payload)
+        ensure_card_free(uow, payload.rfid_code, employee_uuid=None)
         data = payload.model_dump(mode='json')
         emp = EmployeeModel(**data)
         uow.employee_repository.save(model=emp, commit=True)
@@ -65,6 +67,9 @@ def update_employee(uuid: str):
         emp = uow.employee_repository.find_one(uuid=uuid, is_deleted=False)
         if not emp:
             raise NotFoundError('Employee not found')
+        resulting_code = data.get('rfid_code', emp.rfid_code)
+        if not data.get('is_deleted', emp.is_deleted):
+            ensure_card_free(uow, resulting_code, employee_uuid=emp.uuid)
         for field, val in data.items():
             setattr(emp, field, val)
         uow.employee_repository.save(model=emp, commit=True)
@@ -114,6 +119,8 @@ def list_employees():
         filters.append(EmployeeModel.email_address.ilike(f"%{params.email_address}%"))
     if params.role:
         filters.append(EmployeeModel.role == params.role.value)
+    if params.rfid_code:
+        filters.append(EmployeeModel.rfid_code == params.rfid_code.strip())
     with SqlAlchemyUnitOfWork() as uow:
         page_obj = uow.employee_repository.find_all_by_filters_paginated(
             filters=filters,

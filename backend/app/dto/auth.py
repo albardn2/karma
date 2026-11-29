@@ -23,6 +23,9 @@ class PermissionScope(str, Enum):
     SALES_MANAGER = "sales_manager"
     # أمين مستودع — stock only; see ROLE_OVERRIDES in scripts/gen_role_presets.py
     WAREHOUSE_KEEPER = "warehouse_keeper"
+    # signs in the facility's attendance kiosk: records card scans and shows
+    # today's list, nothing else; see ROLE_OVERRIDES in scripts/gen_role_presets.py
+    HR = "hr"
 
 class UserPermissions(BaseModel):
     """Fine-grained ACL for a non-admin user: frontend menu modules plus

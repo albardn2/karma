@@ -75,6 +75,11 @@ ROLE_OVERRIDES = {
         "quality_control": ["create", "read"],
         "process": ["read"],
     },
+    # hr — the attendance kiosk account. Records scans and reads today's list;
+    # the analytics routes are admin-only, so no preset can reach them.
+    "hr": {
+        "attendance": ["create", "read"],
+    },
 }
 ADMIN_SCOPES = {"admin", "superuser"}
 
@@ -92,6 +97,7 @@ MODULE_RESOURCE = {
     "credit-note-items": "credit_note_item", "debit-note-items": "debit_note_item",
     "processes": "process", "workflows": "workflow",
     "workflow-execution": "workflow_execution",
+    "hr": "attendance",
     # users, live-map, location-tracking are admin-only -> not in any preset
 }
 

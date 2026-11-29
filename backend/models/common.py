@@ -24,6 +24,7 @@ from sqlalchemy import (
     Boolean,
     ForeignKey,
     Integer,
+    Time,
 )
 from sqlalchemy.orm import backref, relationship
 from sqlalchemy import UniqueConstraint, Index, text
@@ -1521,6 +1522,16 @@ class Expense(Base):
 
 class Employee(Base):
     __tablename__ = "employee"
+    __table_args__ = (
+        # A card identifies one live employee within a company. Deleted employees
+        # are excluded so their card can be handed to someone else.
+        Index(
+            "uq_employee_account_rfid_code",
+            "account_uuid", "rfid_code",
+            unique=True,
+            postgresql_where=text("rfid_code IS NOT NULL AND is_deleted = false"),
+        ),
+    )
 
     uuid = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     account_uuid = Column(String(36), ForeignKey('account.uuid'), nullable=False, index=True)
@@ -1535,9 +1546,56 @@ class Employee(Base):
     role = Column(String(120), nullable=True)
     is_deleted = Column(Boolean, default=False)
     image = Column(Text, nullable=True)  # URL(s) or file path(s)
+    # Attendance card, typed in by a USB RFID reader. Not a login credential:
+    # user.rfid_token is the one that signs a user in.
+    rfid_code = Column(String(128), nullable=True)
 
     # relations
     payouts = relationship("Payout", back_populates="employee")
+
+
+class AttendanceEvent(Base):
+    """One accepted card scan at the facility. Append-only: corrections are new
+    rows, never edits, so the record of who scanned when stays intact."""
+    __tablename__ = "attendance_event"
+    __table_args__ = (
+        Index("ix_attendance_event_account_day", "account_uuid", "business_day"),
+        Index("ix_attendance_event_account_employee_scanned",
+              "account_uuid", "employee_uuid", "scanned_at"),
+        CheckConstraint("direction IN ('in', 'out')", name="ck_attendance_event_direction"),
+    )
+
+    uuid = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    account_uuid = Column(String(36), ForeignKey('account.uuid'), nullable=False)
+    employee_uuid = Column(String(36), ForeignKey('employee.uuid'), nullable=False)
+    # server clock, naive UTC like every other timestamp
+    scanned_at = Column(DateTime, nullable=False)
+    # Damascus calendar day of scanned_at (see billing_cycle.damascus_date)
+    business_day = Column(Date, nullable=False)
+    direction = Column(String(8), nullable=False)
+    source = Column(String(16), nullable=False)
+    # the code as scanned, kept for audit even if the employee's card changes
+    rfid_code = Column(String(128), nullable=True)
+    recorded_by_uuid = Column(String(36), ForeignKey('user.uuid'), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    employee = relationship("Employee")
+
+
+class AttendancePolicy(Base):
+    """A company's working hours, used to judge lateness and absence."""
+    __tablename__ = "attendance_policy"
+
+    uuid = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    account_uuid = Column(String(36), ForeignKey('account.uuid'), nullable=False, unique=True)
+    # Damascus wall-clock times
+    work_start = Column(Time, nullable=False)
+    work_end = Column(Time, nullable=False)
+    late_grace_minutes = Column(Integer, nullable=False)
+    # Python weekday numbers (Monday = 0 ... Sunday = 6)
+    weekend_days = Column(ARRAY(Integer), nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    updated_by_uuid = Column(String(36), ForeignKey('user.uuid'), nullable=True)
 
 
 # ------------------------------

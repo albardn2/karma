@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { RfidCodeInput } from "@/components/employees/RfidCodeInput";
 import type { Employee, EmployeeRole } from "@/lib/types";
 
 const EMPLOYEE_ROLES = [
@@ -33,6 +34,7 @@ interface EmployeeFormData {
   notes?: string | null;
   role?: EmployeeRole;
   image?: string | null;
+  rfid_code?: string | null;
 }
 
 export default function EmployeeEdit() {
@@ -52,6 +54,7 @@ export default function EmployeeEdit() {
     notes: null,
     role: undefined,
     image: null,
+    rfid_code: null,
   });
 
   // Fetch employee data
@@ -72,6 +75,7 @@ export default function EmployeeEdit() {
         email_address: employee.email_address || null,
         full_address: employee.full_address || null,
         identification: employee.identification || null,
+        rfid_code: employee.rfid_code || null,
         notes: employee.notes || null,
         role: employee.role,
         image: employee.image || null,
@@ -120,6 +124,7 @@ export default function EmployeeEdit() {
       identification: formData.identification?.trim() || null,
       notes: formData.notes?.trim() || null,
       image: formData.image?.trim() || null,
+      rfid_code: formData.rfid_code?.trim() || null,
     };
     
     updateEmployeeMutation.mutate(cleanedData);
@@ -282,6 +287,11 @@ export default function EmployeeEdit() {
                       placeholder={t('employees.identificationPlaceholder')}
                     />
                   </div>
+
+                  <RfidCodeInput
+                    value={formData.rfid_code}
+                    onChange={(v) => handleInputChange("rfid_code", v)}
+                  />
 
                   <div className="space-y-2">
                     <Label htmlFor="image">{t('employees.image')}</Label>

@@ -116,7 +116,7 @@ METHOD_ACTIONS = {
 # every resource blueprint that can be granted per-CRUD (all registered
 # blueprints except `auth` — user management stays admin-only)
 RESOURCES = [
-    "credit_note_item", "customer", "customer_order", "customer_order_item",
+    "attendance", "credit_note_item", "customer", "customer_order", "customer_order_item",
     "dashboard", "debit_note_item", "employee", "exchange_rate", "expense",
     "financial_account", "fixed_asset", "inventory", "inventory_event",
     "invoice", "invoice_item", "location", "material", "payment", "payout",
@@ -135,7 +135,7 @@ MODULES = [
     "fixed-assets", "inventory", "inventory-events", "service-areas",
     "purchase-orders", "customer-orders", "payments", "payouts", "expenses",
     "transactions", "exchange-rates", "credit-note-items", "debit-note-items", "processes",
-    "workflows", "workflow-execution", "live-map", "location-tracking",
+    "workflows", "workflow-execution", "live-map", "location-tracking", "hr",
 ]
 
 RESOURCE_SET = set(RESOURCES)
@@ -229,6 +229,7 @@ DASHBOARD_DEFAULTS = {
     "warehouse_keeper": ["inventory-health"],
     "operator": [],
     "driver": ["my-trip-stops"],
+    "hr": [],
 }
 
 # Platform-owner overrides live in platform_setting under this key, as

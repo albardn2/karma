@@ -10,6 +10,7 @@ import { Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { RfidCodeInput } from "@/components/employees/RfidCodeInput";
 import type { EmployeeFormData, EmployeeRole } from "@/lib/types";
 
 const EMPLOYEE_ROLES = [
@@ -33,6 +34,7 @@ export function AddEmployeeDialog() {
     notes: null,
     role: undefined,
     image: null,
+    rfid_code: null,
   });
 
   const { toast } = useToast();
@@ -70,6 +72,7 @@ export function AddEmployeeDialog() {
         notes: null,
         role: undefined,
         image: null,
+        rfid_code: null,
       });
       toast({
         title: t('common.success'),
@@ -110,6 +113,7 @@ export function AddEmployeeDialog() {
       identification: formData.identification?.trim() || null,
       notes: formData.notes?.trim() || null,
       image: formData.image?.trim() || null,
+      rfid_code: formData.rfid_code?.trim() || null,
     };
 
     createEmployeeMutation.mutate(cleanedData);
@@ -204,6 +208,11 @@ export function AddEmployeeDialog() {
               placeholder={t('employees.identificationPlaceholder')}
             />
           </div>
+
+          <RfidCodeInput
+            value={formData.rfid_code}
+            onChange={(v) => handleInputChange("rfid_code", v)}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="image">{t('employees.image')}</Label>
