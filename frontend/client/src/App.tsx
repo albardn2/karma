@@ -102,6 +102,7 @@ import Signup from "@/pages/Signup";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import Support from "@/pages/Support";
 import SuperAdmin from "@/pages/SuperAdmin";
+import DataBrowser from "@/pages/DataBrowser";
 import Hr from "@/pages/Hr";
 import { isKioskUser } from "@/lib/hr";
 
@@ -227,6 +228,9 @@ function Router() {
       <Route path="/hr" component={() => <ProtectedRoute><Hr /></ProtectedRoute>} />
       <Route path="/super-admin" component={() => <ProtectedRoute><SuperAdmin /></ProtectedRoute>} />
       <Route path="/accounts-admin" component={() => <ProtectedRoute><SuperAdmin /></ProtectedRoute>} />
+      {/* read-only raw table viewer: IT Admin (it_support), admin, superuser — enforced by the API */}
+      <Route path="/data-browser" component={() => <ProtectedRoute><DataBrowser /></ProtectedRoute>} />
+      <Route path="/data-browser/:table" component={() => <ProtectedRoute><DataBrowser /></ProtectedRoute>} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -61,6 +61,43 @@ def scopes_required(*required_scopes: str):
     return wrapper
 
 
+# Roles that may use the read-only Data Browser: the dedicated it_support ("IT
+# Admin") role, plus tenant admins and the platform owner, who already see this
+# data through the normal screens.
+DATA_BROWSER_SCOPES = frozenset({"it_support", "admin", "superuser"})
+
+
+def data_browser_access_required(fn):
+    """Only it_support ("IT Admin"), admin and superuser may pass.
+
+    Deliberately NOT scopes_required: that also lets any fine-grained user through
+    every non-admin route (their checklist is enforced in the chokepoint instead),
+    and the Data Browser blueprint is outside RESOURCE_SET, so no checklist is
+    checked for it at all — scopes_required would let every signed-in user in.
+
+    Matches whole role names from g.user_scopes, which the chokepoint loads fresh
+    from the DB, never the token's scopes claim, so removing a role takes effect on
+    the next request. The chokepoint skips its verification gate for non-RESOURCE
+    blueprints, so the unverified-company check is repeated here.
+    """
+    @wraps(fn)
+    def decorated(*args, **kwargs):
+        verify_jwt_in_request()
+        from flask import g
+        scopes = getattr(g, "user_scopes", None) or set()
+        if not scopes & DATA_BROWSER_SCOPES:
+            return jsonify({"msg": "Forbidden — IT Admin or admin only"}), 403
+        if not getattr(g, "account_verified", False):
+            return jsonify(
+                {"msg": "This account is pending verification",
+                 "code": "account_unverified"}
+            ), 403
+        if not getattr(g, "account_uuid", None):
+            return jsonify({"msg": "Forbidden — no company scope"}), 403
+        return fn(*args, **kwargs)
+    return decorated
+
+
 def add_logged_user_to_payload(uow:SqlAlchemyUnitOfWork,user_uuid:str, payload:BaseModel):
     """
     Add the logged in user to the payload

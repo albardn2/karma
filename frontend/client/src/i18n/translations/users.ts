@@ -173,6 +173,7 @@ export const en: Record<string, string> = {
   'enum.driver': 'Driver',
   'enum.sales_associate': 'Sales Associate',
   'enum.sales_manager': 'Sales Manager',  'enum.warehouse_keeper': 'Warehouse Keeper',
+  'enum.it_support': 'IT Admin',
   'enum.hr': 'HR (attendance kiosk)',
 
   'enum.sales': 'Sales',
@@ -370,6 +371,7 @@ export const ar: Record<string, string> = {
   'enum.driver': 'سائق',
   'enum.sales_associate': 'مندوب مبيعات',
   'enum.sales_manager': 'مدير مبيعات',  'enum.warehouse_keeper': 'أمين مستودع',
+  'enum.it_support': 'مسؤول تقنية المعلومات',
   'enum.hr': 'موارد بشرية (جهاز الحضور)',
 
   'enum.sales': 'مبيعات',

@@ -127,7 +127,9 @@ export default function UserDetail() {
   // checklist; the admin can then modify them freely
   const onRoleChange = (scope: string) => {
     const preset = presetFor(scope);
-    if (preset) setFinePermissions(preset);
+    // no preset (e.g. it_support, which grants only the Data Browser): start the
+    // checklist empty rather than keeping the previous role's grants in it
+    setFinePermissions(preset ?? { modules: [], endpoints: {} });
   };
 
   const form = useForm<UserUpdateFormValues>({

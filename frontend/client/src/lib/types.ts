@@ -45,6 +45,8 @@ export enum PermissionScope {
   OPERATOR = "operator",
   DRIVER = "driver",
   SALES = "sales",
+  // labelled "IT Admin"; grants only the read-only Data Browser (admins have it too)
+  IT_SUPPORT = "it_support",
   // signs in the attendance kiosk; sees nothing but the kiosk
   HR = "hr"
 }

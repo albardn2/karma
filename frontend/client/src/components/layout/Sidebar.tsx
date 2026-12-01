@@ -33,6 +33,7 @@ import {
   Truck,
   Landmark,
   Settings,
+  Database,
   Nfc,
 } from "lucide-react";
 
@@ -88,6 +89,17 @@ const navigation = [
   { key: "nav.distribution", href: "/distribution", module: "workflow-execution", icon: Truck },
   // adminOnly entries are filtered out for non-admin users below
   { key: "nav.liveMap", href: "/live-map", icon: MapPin, adminOnly: true },
+  // dataBrowserOnly: the read-only Data Browser, shown to IT Admins (it_support),
+  // admins and superusers. alwaysVisible because it is no ACL module: a pure
+  // it_support user has an empty module list, which would otherwise hide it.
+  // The server enforces the same roles on every Data Browser request regardless.
+  {
+    key: "nav.dataBrowser",
+    href: "/data-browser",
+    icon: Database,
+    dataBrowserOnly: true,
+    alwaysVisible: true,
+  },
   // alwaysVisible: NOT subject to the tenant feature cap. A company must always be
   // able to see what it is being charged — capping that would hide a customer's own
   // invoices from them. adminOnly because a subscription cost is not operational
@@ -109,6 +121,9 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const permissionScope = (user as any)?.permissionScope ?? (user as any)?.permission_scope ?? '';
   const isAdmin = permissionScope.includes('admin') || permissionScope.includes('superuser');
   const isSuperuser = permissionScope.includes('superuser');
+  // whole role names, not includes(): the same three roles the API admits
+  const roles = String(permissionScope).split(',').map((s: string) => s.trim());
+  const canBrowseData = ['it_support', 'admin', 'superuser'].some((r) => roles.includes(r));
   // menu visibility = user-level grants (admins exempt) intersected with the
   // tenant feature cap (binds admins too; platform owner exempt)
   const userModules: string[] | null =
@@ -126,6 +141,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       : userModules ?? accountModules;
   const visibleNavigation = navigation.filter((item: any) => {
     if (item.superOnly && !isSuperuser) return false;
+    if (item.dataBrowserOnly && !canBrowseData) return false;
     if (item.adminOnly && !isAdmin) return false;
     // Checked BEFORE the module gate: the cap binds admins too, so an entry whose
     // module id is absent from a capped account's list would otherwise vanish for
