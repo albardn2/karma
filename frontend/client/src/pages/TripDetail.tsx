@@ -34,6 +34,8 @@ import { TripLocationMap } from "@/components/location/TripLocationMap";
 import { TripAnalytics } from "@/components/trips/TripAnalytics";
 import { CashStatement } from "@/components/trips/CashStatement";
 import { TripTagFunnels } from "@/components/trips/TripTagFunnels";
+import { TripStopLocationChecks } from "@/components/trips/TripStopLocationChecks";
+import { TripStopTimeline } from "@/components/trips/TripStopTimeline";
 import { Table as TableIcon, Map as MapIcon } from "lucide-react";
 
 // apiRequest throws Error("<status>: <raw body>") and the backend error body is
@@ -861,6 +863,11 @@ export default function TripDetail() {
             )}
           </CardContent>
         </Card>
+
+        <TripStopTimeline tripUuid={trip.uuid} />
+
+        {/* driver-monitoring data: admin-only, like the GPS trace below */}
+        {isAdmin && <TripStopLocationChecks tripUuid={trip.uuid} />}
 
         {/* Recorded GPS trace playback (admin-only endpoint; section hidden when it errors) */}
         {locationData && (

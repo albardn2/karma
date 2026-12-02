@@ -201,6 +201,8 @@ def add_manual_stop(uuid: str):
     from models.common import Customer as CustomerModel
     from app.utils.geom_utils import lat_lon_to_wkt
     from app.domains.task_execution.workflow_operators.create_trip_operator import create_trip_stop_with_task
+    from app.domains.trip_stop.driver_location import device_location_from_lat_lon, record_driver_location
+    from app.dto.trip_stop import TripStopOrigin
 
     current_uuid = get_jwt_identity()
     payload = ManualStopCreate(**request.json)
@@ -276,6 +278,10 @@ def add_manual_stop(uuid: str):
             uow.customer_repository.save(model=customer, commit=False)
             created_customer = customer
 
+        # a customer created here, or one whose location is backfilled below, sits
+        # wherever the driver is standing, so the stop cannot be checked against
+        # the driver's position
+        located_here = created_customer is not None or customer.coordinates is None
         # the stop needs coordinates; backfill from the request (device location)
         if customer.coordinates is None:
             if not payload.coordinates:
@@ -337,6 +343,12 @@ def add_manual_stop(uuid: str):
             index=next_index,
             depends_on=[anchor.name] if anchor is not None else [],
             parent_task_execution_uuid=trip_op_exe.uuid if trip_op_exe else None,
+            origin=TripStopOrigin.MANUAL_LOCATED_HERE if located_here else TripStopOrigin.MANUAL,
+        )
+        new_stop = uow.trip_stop_repository.find_one(task_execution_uuid=task_execution.uuid)
+        record_driver_location(
+            new_stop,
+            payload.device_location or device_location_from_lat_lon(payload.coordinates),
         )
 
         # the new stop is current when its anchor is already done

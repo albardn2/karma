@@ -65,3 +65,15 @@ class LocationHistoryParams(BaseModel):
     to_time: Optional[UtcDateTime] = None
     # cap a single response; playback UIs can page or widen cadence instead
     limit: int = Field(5000, gt=0, le=20000)
+
+
+class DeviceLocation(BaseModel):
+    """One GPS fix from the driver's phone, sent with the action it vouches for."""
+    model_config = ConfigDict(extra="forbid")
+
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    accuracy_m: Optional[float] = Field(None, ge=0)
+    # when the phone took the fix, which can be well before the request (a
+    # last-known position); the server's clock is used when absent
+    recorded_at: Optional[UtcDateTime] = None

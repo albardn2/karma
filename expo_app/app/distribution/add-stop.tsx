@@ -15,6 +15,7 @@ import { NativeHeader } from '@/components/layout/NativeHeader';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { apiCall, apiErrorText, newIdempotencyKey } from '@/utils/api';
 import * as Location from 'expo-location';
+import { getDeviceFix, toDeviceLocation, type DeviceLocation } from '@/utils/deviceFix';
 
 function haversineKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
   const R = 6371; // km
@@ -46,6 +47,7 @@ export default function AddStopScreen() {
   const [customerUuid, setCustomerUuid] = useState('');
   const [coords, setCoords] = useState('');
   const [userLoc, setUserLoc] = useState<{ lat: number; lon: number } | null>(null);
+  const [screenFix, setScreenFix] = useState<DeviceLocation | null>(null);
   const [locDenied, setLocDenied] = useState(false);
   const [categories, setCategories] = useState<string[]>([]);
   const [newCustomer, setNewCustomer] = useState({ company_name: '', full_name: '', phone_number: '', category: '', full_address: '' });
@@ -81,6 +83,7 @@ export default function AddStopScreen() {
       }
       const { latitude, longitude } = pos.coords;
       setUserLoc({ lat: latitude, lon: longitude });
+      setScreenFix(toDeviceLocation(pos));
       setCoords(`${latitude.toFixed(6)},${longitude.toFixed(6)}`);
     } catch {
       setLocDenied(true);
@@ -138,7 +141,10 @@ export default function AddStopScreen() {
     if (!canSubmit || !executionUuid) return;
     setSubmitting(true);
     try {
-      const body: any = { coordinates: coords || null };
+      // a fresh fix proves where the driver is now; the one from opening the
+      // screen is the fallback (the driver may have spent minutes searching)
+      const deviceLocation = (await getDeviceFix()) ?? screenFix;
+      const body: any = { coordinates: coords || null, device_location: deviceLocation };
       if (mode === 'existing') {
         body.customer_uuid = customerUuid;
       } else {

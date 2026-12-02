@@ -776,3 +776,40 @@ def get_trip_tag_funnels(uuid: str):
         created=created, created_after=0 if is_open else created_after,
         estimated=estimated,
     )), 200
+
+
+# Where the driver was at each stop's proof-of-visit moment. Admin-only, like
+# the trip's location track it is built from (/location/trip/<uuid>): it is
+# driver-monitoring data, and a driver who could read it could learn the
+# thresholds to stay under.
+@trip_blueprint.route("/<string:uuid>/location-checks", methods=["GET"])
+@jwt_required()
+@scopes_required(PermissionScope.ADMIN.value, PermissionScope.SUPER_ADMIN.value)
+def get_trip_location_checks(uuid: str):
+    from app.domains.trip.stop_insights import location_checks
+
+    with SqlAlchemyUnitOfWork() as uow:
+        trip = uow.trip_repository.find_one(uuid=uuid, is_deleted=False)
+        if not trip:
+            raise NotFoundError("Trip not found")
+        return jsonify(location_checks(uow, trip)), 200
+
+
+@trip_blueprint.route("/<string:uuid>/stop-timeline", methods=["GET"])
+@jwt_required()
+@scopes_required(
+    PermissionScope.ADMIN.value,
+    PermissionScope.SUPER_ADMIN.value,
+    PermissionScope.OPERATOR.value,
+    PermissionScope.OPERATION_MANAGER.value,
+    PermissionScope.DRIVER.value,
+    PermissionScope.SALES.value,
+)
+def get_trip_stop_timeline(uuid: str):
+    from app.domains.trip.stop_insights import stop_timeline
+
+    with SqlAlchemyUnitOfWork() as uow:
+        trip = uow.trip_repository.find_one(uuid=uuid, is_deleted=False)
+        if not trip:
+            raise NotFoundError("Trip not found")
+        return jsonify(stop_timeline(uow, trip)), 200

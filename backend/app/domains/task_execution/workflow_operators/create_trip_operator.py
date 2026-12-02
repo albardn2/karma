@@ -21,7 +21,7 @@ from app.domains.trip_stop.domain import TripStopDomain
 from app.dto.task import TaskCreate, TaskInput
 from app.dto.task_execution import TaskExecutionCreate
 from app.dto.trip import TripData, InventoryInput
-from app.dto.trip_stop import TripStopCreate, TripStopStatus
+from app.dto.trip_stop import TripStopCreate, TripStopOrigin, TripStopStatus
 from app.utils.geom_utils import wkt_or_wkb_to_lat_lon
 from app.dto.customer import CustomerRead
 
@@ -83,6 +83,7 @@ def create_trip_stop_with_task(
     index: int,
     depends_on: list,
     parent_task_execution_uuid: Optional[str],
+    origin: TripStopOrigin,
 ):
     """Create a trip stop for a customer plus its trip_stop_operator task and
     task execution, and link them together. Used both for routed stops
@@ -101,6 +102,8 @@ def create_trip_stop_with_task(
             index=index,
         )
     )
+    # set here, not through TripStopCreate, so no API caller can label a stop's origin
+    uow.trip_stop_repository.find_one(uuid=trip_stop.uuid).origin = origin.value
 
     task_input = TaskInput(
         data={"trip_stop_uuid": trip_stop.uuid,
@@ -293,6 +296,7 @@ class CreateTripOperator(OperatorInterface):
                 index=i,
                 depends_on=depends_on,
                 parent_task_execution_uuid=self.get_trip_operator_task_execution_uuid(),
+                origin=TripStopOrigin.ROUTE,
             )
             created_task_names.append(task_create.name)
 

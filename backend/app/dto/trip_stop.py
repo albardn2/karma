@@ -3,6 +3,7 @@
 from enum import Enum
 from typing import Optional, List
 from app.dto.utc_datetime import CalendarDay, UtcDateTime
+from app.dto.location import DeviceLocation
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from shapely import wkt as shapely_wkt
@@ -24,6 +25,18 @@ class TripStopStatus(str, Enum):
     COMPLETED = "completed"
     SKIPPED = "skipped"
     CANCELLED = "cancelled"
+
+
+class TripStopOrigin(str, Enum):
+    ROUTE = "route"  # planned before the trip started
+    MANUAL = "manual"  # added mid-trip by the driver, for a customer with a stored location
+    # added mid-trip, and the customer's location was taken from the driver's
+    # phone at that moment: the stop sits wherever the driver was, so its
+    # distance to the driver proves nothing
+    MANUAL_LOCATED_HERE = "manual_located_here"
+
+
+MANUAL_ORIGINS = (TripStopOrigin.MANUAL.value, TripStopOrigin.MANUAL_LOCATED_HERE.value)
 
 
 # A stop the operator is DONE with, whatever the verdict. Everything else —
@@ -84,6 +97,9 @@ class ManualStopCreate(BaseModel):
     # "lat,lon" fallback used when the customer has no stored coordinates
     # (e.g. device geolocation at the shop)
     coordinates: Optional[str] = None
+    # the phone's fix when the stop was added, kept on the stop as proof of
+    # where the driver was; app versions that predate it send `coordinates` only
+    device_location: Optional[DeviceLocation] = None
 
     @model_validator(mode="after")
     def check_exclusive(self):
