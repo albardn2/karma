@@ -84,8 +84,10 @@ _CHECK_SQL = text("""
     SELECT ts.uuid,
            ST_Distance(ts.coordinates::geography, ts.driver_coordinates::geography) AS phone_m,
            ts.driver_accuracy_m, ts.driver_located_at,
+           ST_Y(ts.driver_coordinates) AS phone_lat, ST_X(ts.driver_coordinates) AS phone_lon,
            ST_Distance(ts.coordinates::geography, p.coordinates::geography) AS track_m,
-           p.accuracy AS track_accuracy_m, p.recorded_at AS track_at
+           p.accuracy AS track_accuracy_m, p.recorded_at AS track_at,
+           ST_Y(p.coordinates) AS track_lat, ST_X(p.coordinates) AS track_lon
     FROM trip_stop ts
     JOIN unnest(CAST(:uuids AS varchar[]), CAST(:checked_at AS timestamp[])) AS m(uuid, checked_at)
          ON m.uuid = ts.uuid
@@ -206,6 +208,8 @@ def _check_row(stop: _Stop, measured) -> dict:
         "fix_age_s": None,
         # the GPS track's distance, as a second opinion on a phone fix
         "track_distance_m": None,
+        # "lat,lon" of the driver position distance_m was measured from
+        "measured_from": None,
         "band": None,
     }
     if checked_at is None:
@@ -220,11 +224,13 @@ def _check_row(stop: _Stop, measured) -> dict:
         return {**row, "source": LocationSource.PHONE.value, "distance_m": _round(measured["phone_m"]),
                 "accuracy_m": _round(measured["driver_accuracy_m"]),
                 "fix_age_s": _seconds(checked_at - fixed_at) if fixed_at else None,
+                "measured_from": _lat_lon(measured["phone_lat"], measured["phone_lon"]),
                 "band": _band(measured["phone_m"]).value}
     if track_m is not None:
         return {**row, "source": LocationSource.TRACK.value, "distance_m": _round(track_m),
                 "accuracy_m": _round(measured["track_accuracy_m"]),
                 "fix_age_s": _seconds(abs(checked_at - measured["track_at"])),
+                "measured_from": _lat_lon(measured["track_lat"], measured["track_lon"]),
                 "band": _band(track_m).value}
     return {**row, "band": CheckBand.NO_LOCATION.value}
 
@@ -325,6 +331,10 @@ def _timeline_summary(rows: list[dict]) -> dict:
         "median_on_site_s": round(median(on_site)) if on_site else None,
         "longest_stop_uuid": longest["stop_uuid"] if longest else None,
     }
+
+
+def _lat_lon(lat: float, lon: float) -> str:
+    return f"{lat:.6f},{lon:.6f}"
 
 
 def _round(value) -> Optional[float]:

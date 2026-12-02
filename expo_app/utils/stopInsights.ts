@@ -16,6 +16,8 @@ export interface LocationCheckRow {
   accuracy_m: number | null;
   fix_age_s: number | null;
   track_distance_m: number | null;
+  // "lat,lon" of the driver position distance_m was measured from
+  measured_from: string | null;
   band: CheckBand;
 }
 
@@ -69,6 +71,15 @@ export interface TimelineBar {
 }
 
 export const ISSUE_BANDS: CheckBand[] = ['far', 'near', 'no_location'];
+
+/** One look per band, shared by the location check card and the map's stop pins. */
+export const BAND_COLORS: Record<CheckBand, { bg: string; fg: string; bar: string }> = {
+  at_stop: { bg: '#ECFDF5', fg: '#047857', bar: '#10B981' },
+  near: { bg: '#FFFBEB', fg: '#92400E', bar: '#FBBF24' },
+  far: { bg: '#FEF2F2', fg: '#B91C1C', bar: '#EF4444' },
+  no_location: { bg: '#F9FAFB', fg: '#4B5563', bar: '#D1D5DB' },
+  pending: { bg: '#F8FAFC', fg: '#64748B', bar: '#E2E8F0' },
+};
 
 export function metres(value: number | null): string {
   if (value === null) return '—';

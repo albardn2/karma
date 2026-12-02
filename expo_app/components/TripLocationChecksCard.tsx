@@ -4,6 +4,7 @@ import { ThemedText } from '@/components/ThemedText';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { parseTs } from '@/utils/date';
 import {
+  BAND_COLORS,
   clockTime,
   ISSUE_BANDS,
   metres,
@@ -12,13 +13,6 @@ import {
   type LocationChecks,
 } from '@/utils/stopInsights';
 
-const BAND_COLORS: Record<CheckBand, { bg: string; fg: string; bar: string }> = {
-  at_stop: { bg: '#ECFDF5', fg: '#047857', bar: '#10B981' },
-  near: { bg: '#FFFBEB', fg: '#92400E', bar: '#FBBF24' },
-  far: { bg: '#FEF2F2', fg: '#B91C1C', bar: '#EF4444' },
-  no_location: { bg: '#F9FAFB', fg: '#4B5563', bar: '#D1D5DB' },
-  pending: { bg: '#F8FAFC', fg: '#64748B', bar: '#E2E8F0' },
-};
 const BAND_ORDER: CheckBand[] = ['far', 'near', 'at_stop', 'no_location', 'pending'];
 // a phone fix this much older than the action was probably a last-known position
 const STALE_FIX_S = 300;

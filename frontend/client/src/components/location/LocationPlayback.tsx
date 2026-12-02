@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, Polyline, CircleMarker, useMap } from "react-leaflet";
+import { StopPins, type MapStopPin } from "@/components/location/StopPins";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { Button } from "@/components/ui/button";
@@ -79,9 +80,12 @@ function FitBoundsOnce({ positions }: { positions: [number, number][] }) {
 export function LocationPlayback({
   points,
   heightClass = "h-[420px]",
+  stops = [],
 }: {
   points: PlaybackPoint[];
   heightClass?: string;
+  /** drawn as red pins over the trace (a trip's stops) */
+  stops?: MapStopPin[];
 }): JSX.Element {
   const { t } = useLanguage();
   const parsed = useMemo<ParsedPoint[]>(() => {
@@ -193,6 +197,7 @@ export function LocationPlayback({
                 }}
               />
             ))}
+          <StopPins stops={stops} />
           <Marker position={[current.lat, current.lon]} icon={playbackIcon} />
         </MapContainer>
       </div>

@@ -15,6 +15,7 @@ import {
 import { MqttSubscriber } from '@/utils/mqttSubscriber';
 import { parseTs } from '@/utils/date';
 import type { TripMapStop } from '@/components/TripMap';
+import { BAND_COLORS, metres, type CheckBand } from '@/utils/stopInsights';
 
 // Admin-only live + playback tracking for a trip's assigned user. Mirrors the
 // web trip-detail tracking: grey stored path, green live trail, moving marker;
@@ -89,6 +90,59 @@ function ScrubBar({
   );
 }
 
+const LEGEND_BANDS: CheckBand[] = ['at_stop', 'near', 'far', 'no_location'];
+// a cancelled stop: the trip never reached it
+const NOT_REACHED_RING = '#EF4444';
+
+/** `colored`: the screen passed location checks. Without them every stop is
+ * the muted context dot. */
+function stopPinStyle(stop: TripMapStop, colored: boolean) {
+  if (!colored) return styles.stopDot;
+  if (stop.band) return [styles.bandPin, { backgroundColor: BAND_COLORS[stop.band].bar }];
+  // checks list every reached stop, so one without a band was never reached
+  return [styles.bandPin, styles.stopDotRing];
+}
+
+const MEASURE_LINE = '#111827';
+
+/** A dashed line from a stop to where its distance was measured from, labeled
+ * with the distance at its midpoint. */
+function DistanceLine({ from, to, distanceM }: { from: LatLng; to: LatLng; distanceM: number | null }) {
+  const mid = { latitude: (from.latitude + to.latitude) / 2, longitude: (from.longitude + to.longitude) / 2 };
+  return (
+    <>
+      <Polyline coordinates={[from, to]} strokeColor={MEASURE_LINE} strokeWidth={2} lineDashPattern={[6, 6]} zIndex={50} />
+      <Marker coordinate={to} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} zIndex={51}>
+        <View style={styles.measuredDot} />
+      </Marker>
+      {/* anchored by its bottom edge, a little above the midpoint, so it does not cover the line */}
+      <Marker key={`label-${distanceM}`} coordinate={mid} anchor={{ x: 0.5, y: 1.4 }} tracksViewChanges={false} zIndex={52}>
+        <View style={styles.distanceLabel}>
+          <ThemedText style={styles.distanceLabelText}>{metres(distanceM)}</ThemedText>
+        </View>
+      </Marker>
+    </>
+  );
+}
+
+function StopBandLegend() {
+  const { t } = useLanguage();
+  return (
+    <View style={styles.legendRow} testID="tracking-stop-legend">
+      {LEGEND_BANDS.map((band) => (
+        <View key={band} style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: BAND_COLORS[band].bar }]} />
+          <ThemedText style={styles.legendText}>{t(`trips.locBand.${band}`)}</ThemedText>
+        </View>
+      ))}
+      <View style={styles.legendItem}>
+        <View style={[styles.legendDot, { borderWidth: 2, borderColor: NOT_REACHED_RING, backgroundColor: 'transparent' }]} />
+        <ThemedText style={styles.legendText}>{t('trips.stopPinsNotReached')}</ThemedText>
+      </View>
+    </View>
+  );
+}
+
 export function TripTrackingMap({
   executionUuid,
   assignedValue,
@@ -101,7 +155,7 @@ export function TripTrackingMap({
   stops: TripMapStop[];
   onClose: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, te } = useLanguage();
   const mapRef = useRef<MapView>(null);
   const [mode, setMode] = useState<'live' | 'playback'>('live');
 
@@ -326,6 +380,10 @@ export function TripTrackingMap({
   const now = Date.now();
   const liveColor = live && isFresh(live.recordedAt, now, freshMinutesFrom(config)) ? FRESH_COLOR : STALE_COLOR;
   const mutedStops = stops.filter((s) => s.lat != null && s.lng != null);
+  const showBandLegend = stops.some((s) => s.band);
+  // the tapped stop pin: its distance line is drawn until the map is tapped
+  const [focusedStop, setFocusedStop] = useState<string | null>(null);
+  const focused = mutedStops.find((s) => s.taskExecutionUuid === focusedStop) ?? null;
 
   const setFollowBoth = (v: boolean) => { followRef.current = v; setFollow(v); };
 
@@ -338,19 +396,36 @@ export function TripTrackingMap({
         initialRegion={DEFAULT_REGION}
         onMapReady={frame}
         onPanDrag={() => setFollowBoth(false)}
+        onPress={(e) => {
+          // a marker tap also reaches the map; only a tap on the map itself clears
+          if (e.nativeEvent.action !== 'marker-press') setFocusedStop(null);
+        }}
         loadingEnabled
       >
-        {/* muted stop context pins */}
+        {/* stop pins: colored by the location check when the screen has one,
+            otherwise muted context; a stop the trip never reached is a ring.
+            Tapping one draws its distance line. */}
         {mutedStops.map((s) => (
           <Marker
-            key={s.taskExecutionUuid}
+            key={`${s.taskExecutionUuid}-${s.band ?? ''}`}
             coordinate={{ latitude: s.lat as number, longitude: s.lng as number }}
             anchor={{ x: 0.5, y: 0.5 }}
             tracksViewChanges={false}
+            title={`${s.index + 1}. ${s.customerName}`}
+            description={s.band ? t(`trips.locBand.${s.band}`) : te(s.status)}
+            onPress={() => setFocusedStop(s.taskExecutionUuid)}
           >
-            <View style={styles.stopDot} />
+            <View style={stopPinStyle(s, showBandLegend)} />
           </Marker>
         ))}
+
+        {focused && focused.measuredFrom && (
+          <DistanceLine
+            from={{ latitude: focused.lat as number, longitude: focused.lng as number }}
+            to={{ latitude: focused.measuredFrom.lat, longitude: focused.measuredFrom.lng }}
+            distanceM={focused.distanceM ?? null}
+          />
+        )}
 
         {/* stored path (grey) */}
         {storedPoints.length > 1 && (
@@ -423,6 +498,7 @@ export function TripTrackingMap({
       {/* bottom control card */}
       <View style={styles.bottomWrap} pointerEvents="box-none">
         <View style={styles.card}>
+          {showBandLegend && <StopBandLegend />}
           {mode === 'live' ? (
             <View style={styles.liveRow}>
               <View
@@ -553,6 +629,18 @@ const styles = StyleSheet.create({
     width: 12, height: 12, borderRadius: 6, backgroundColor: 'rgba(84,105,212,0.45)',
     borderWidth: 2, borderColor: '#fff',
   },
+  stopDotRing: { backgroundColor: 'transparent', borderColor: NOT_REACHED_RING },
+  bandPin: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#fff' },
+  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 8 },
+  measuredDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff', borderWidth: 2, borderColor: MEASURE_LINE },
+  distanceLabel: {
+    backgroundColor: '#fff', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: '#D1D5DB',
+  },
+  distanceLabelText: { fontSize: 11, fontWeight: '700', color: '#111827' },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  legendText: { fontSize: 11, color: '#4B5563' },
   liveHalo: {
     width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(22,163,74,0.25)',
     alignItems: 'center', justifyContent: 'center',

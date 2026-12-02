@@ -3,6 +3,7 @@ import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native
 import MapView, { Marker, Polygon, Polyline, PROVIDER_GOOGLE, Region } from 'react-native-maps';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type { PolygonRings } from '@/utils/wkt';
+import type { CheckBand } from '@/utils/stopInsights';
 
 export interface TripMapStop {
   taskExecutionUuid: string;
@@ -12,6 +13,11 @@ export interface TripMapStop {
   lat: number | null;
   lng: number | null;
   index: number;
+  // the stop's location check, when the screen has one: colors its pin
+  band?: CheckBand;
+  distanceM?: number | null;
+  // where the driver was when the distance was measured
+  measuredFrom?: { lat: number; lng: number } | null;
 }
 
 // a service area drawn as translucent polygon(s) under the stop pins

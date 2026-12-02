@@ -221,22 +221,27 @@ export default function TripDetailScreen() {
     return { revenue, collected, debt };
   }, [activity]);
 
-  const trackingStops: TripMapStop[] = useMemo(
-    () =>
-      (activity?.stops || []).map((s, i) => {
-        const { lat, lng } = parseLatLng(s.coordinates);
-        return {
-          taskExecutionUuid: s.uuid,
-          tripStopUuid: s.uuid,
-          customerName: s.customer_name || '',
-          status: s.status || '',
-          lat,
-          lng,
-          index: i,
-        };
-      }),
-    [activity]
-  );
+  const trackingStops: TripMapStop[] = useMemo(() => {
+    // the tracking map colors each stop by its location check
+    const checks = new Map((locationChecks?.stops ?? []).map((c) => [c.stop_uuid, c]));
+    return (activity?.stops || []).map((s, i) => {
+      const { lat, lng } = parseLatLng(s.coordinates);
+      const check = checks.get(s.uuid);
+      const measured = parseLatLng(check?.measured_from ?? null);
+      return {
+        taskExecutionUuid: s.uuid,
+        tripStopUuid: s.uuid,
+        customerName: s.customer_name || '',
+        status: s.status || '',
+        lat,
+        lng,
+        index: i,
+        band: check?.band,
+        distanceM: check?.distance_m ?? null,
+        measuredFrom: measured.lat != null && measured.lng != null ? { lat: measured.lat, lng: measured.lng } : null,
+      };
+    });
+  }, [activity, locationChecks]);
 
   const badge = STATUS_BADGE[trip?.status || ''] || { bg: '#E5E7EB', fg: '#4B5563', labelKey: '' };
 
