@@ -27,9 +27,15 @@ def origin_row(created_at, customer_created_at=None, origin=None):
             "first_created_at": FIRST_STOP_AT}
 
 
+PHONE_LAT_LON = (33.51, 36.29)
+TRACK_LAT_LON = (33.52, 36.3)
+
+
 def measured(phone_m=None, track_m=None, located_at=None, track_at=None):
     return {"phone_m": phone_m, "driver_accuracy_m": 8.0, "driver_located_at": located_at,
-            "track_m": track_m, "track_accuracy_m": 12.0, "track_at": track_at}
+            "phone_lat": PHONE_LAT_LON[0], "phone_lon": PHONE_LAT_LON[1],
+            "track_m": track_m, "track_accuracy_m": 12.0, "track_at": track_at,
+            "track_lat": TRACK_LAT_LON[0], "track_lon": TRACK_LAT_LON[1]}
 
 
 class TestOrigin:
@@ -108,7 +114,15 @@ class TestCheckRow:
 
     def test_no_fix_and_no_ping_means_no_location(self):
         row = si._check_row(stop(completed_at=self.DONE), measured())
-        assert (row["band"], row["distance_m"]) == (si.CheckBand.NO_LOCATION.value, None)
+        assert (row["band"], row["distance_m"], row["measured_from"]) == (si.CheckBand.NO_LOCATION.value, None, None)
+
+    def test_a_phone_distance_is_measured_from_the_phone_fix(self):
+        row = si._check_row(stop(completed_at=self.DONE), measured(phone_m=40, track_m=900))
+        assert row["measured_from"] == "33.510000,36.290000"
+
+    def test_a_track_distance_is_measured_from_the_ping(self):
+        row = si._check_row(stop(completed_at=self.DONE), measured(track_m=40, track_at=self.DONE))
+        assert row["measured_from"] == "33.520000,36.300000"
 
 
 def test_summary_counts_every_band_and_spans_measured_distances():

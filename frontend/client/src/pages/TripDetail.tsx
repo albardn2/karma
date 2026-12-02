@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -36,6 +36,8 @@ import { CashStatement } from "@/components/trips/CashStatement";
 import { TripTagFunnels } from "@/components/trips/TripTagFunnels";
 import { TripStopLocationChecks } from "@/components/trips/TripStopLocationChecks";
 import { TripStopTimeline } from "@/components/trips/TripStopTimeline";
+import { StopPinsLegend } from "@/components/location/StopPins";
+import { useLocationChecks } from "@/lib/stopLocationChecks";
 import { Table as TableIcon, Map as MapIcon } from "lucide-react";
 
 // apiRequest throws Error("<status>: <raw body>") and the backend error body is
@@ -163,6 +165,15 @@ export default function TripDetail() {
   const [stopsView, setStopsView] = useState<"table" | "map">("table");
   const [stopsPage, setStopsPage] = useState(0);
   const stops: any[] = activity?.stops || [];
+  // the location-tracking map colors each stop by its location check (admin-only, as the map is)
+  const { data: locationChecks } = useLocationChecks(params?.uuid, isAdmin);
+  const mapStops = useMemo(() => {
+    const checks = new Map((locationChecks?.stops ?? []).map((c) => [c.stop_uuid, c]));
+    return stops.map((s) => {
+      const check = checks.get(s.uuid);
+      return { ...s, band: check?.band, distance_m: check?.distance_m ?? null, measured_from: check?.measured_from ?? null };
+    });
+  }, [stops, locationChecks]);
   const stopsPageRows = stops.slice(stopsPage * PAGE_SIZE, (stopsPage + 1) * PAGE_SIZE);
   const stopsPageCount = Math.max(1, Math.ceil(stops.length / PAGE_SIZE));
   const activityRows: any[] =
@@ -880,7 +891,9 @@ export default function TripDetail() {
                 tripStatus={trip.status}
                 workflowExecutionUuid={trip.workflow_execution_uuid}
                 points={locationData.points}
+                stops={mapStops}
               />
+              {locationChecks && <StopPinsLegend />}
             </CardContent>
           </Card>
         )}

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
 import { MqttClient } from "@/lib/mqttClient";
 import { LocationPlayback, type PlaybackPoint } from "@/components/location/LocationPlayback";
+import { StopPins, type MapStopPin } from "@/components/location/StopPins";
 import { useLanguage } from "@/contexts/LanguageContext";
 import {
   driverMarkerIcon,
@@ -64,10 +65,12 @@ export function TripLocationMap({
   tripStatus,
   workflowExecutionUuid,
   points,
+  stops,
 }: {
   tripStatus: string;
   workflowExecutionUuid?: string | null;
   points: PlaybackPoint[];
+  stops: MapStopPin[];
 }) {
   const { t } = useLanguage();
   const liveAvailable = tripStatus === "in_progress";
@@ -97,9 +100,9 @@ export function TripLocationMap({
       </div>
 
       {mode === "live" && liveAvailable ? (
-        <LiveTripMap workflowExecutionUuid={workflowExecutionUuid} points={points} />
+        <LiveTripMap workflowExecutionUuid={workflowExecutionUuid} points={points} stops={stops} />
       ) : points.length > 0 ? (
-        <LocationPlayback points={points} />
+        <LocationPlayback points={points} stops={stops} />
       ) : (
         <p className="text-sm text-gray-500" data-testid="trip-location-empty">
           {t("location.noTripPoints")}
@@ -112,9 +115,11 @@ export function TripLocationMap({
 function LiveTripMap({
   workflowExecutionUuid,
   points,
+  stops,
 }: {
   workflowExecutionUuid?: string | null;
   points: PlaybackPoint[];
+  stops: MapStopPin[];
 }) {
   const { t } = useLanguage();
   const { data: execution } = useQuery<{ task_executions?: TaskExecution[] }>({
@@ -147,17 +152,20 @@ function LiveTripMap({
   if (!driver) {
     return <p className="text-sm text-gray-500">{t("location.resolvingDriver")}</p>;
   }
-  return <LiveLocationMap userUuid={driver.uuid} username={driver.username} points={points} />;
+  return <LiveLocationMap userUuid={driver.uuid} username={driver.username} points={points} stops={stops} />;
 }
 
 export function LiveLocationMap({
   userUuid,
   username,
   points,
+  stops = [],
 }: {
   userUuid: string;
   username?: string;
   points: PlaybackPoint[];
+  /** drawn as red pins over the trail (a trip's stops) */
+  stops?: MapStopPin[];
 }) {
   const { t } = useLanguage();
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
@@ -316,6 +324,7 @@ export function LiveLocationMap({
           {liveTrail.length > 1 && (
             <Polyline positions={liveTrail} pathOptions={{ color: "#16a34a", weight: 3 }} />
           )}
+          <StopPins stops={stops} />
           {live && (
             <Marker position={[live.lat, live.lon]} icon={driverMarkerIcon(liveIsFresh)}>
               <Popup>

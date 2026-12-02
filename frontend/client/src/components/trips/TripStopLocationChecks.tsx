@@ -1,62 +1,30 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { MapPinCheck } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { apiErrorMessage, apiRequest } from "@/lib/queryClient";
+import { apiErrorMessage } from "@/lib/queryClient";
+import {
+  BAND_STYLE,
+  metres,
+  useLocationChecks,
+  type CheckBand,
+  type LocationCheckRow,
+  type LocationChecksPayload,
+} from "@/lib/stopLocationChecks";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { cn } from "@/lib/utils";
 
-type Band = "at_stop" | "near" | "far" | "no_location" | "pending";
-type Origin = "route" | "manual" | "manual_located_here";
-
-/** GET /trip/<uuid>/location-checks (admin only) */
-interface LocationCheckRow {
-  stop_uuid: string;
-  index: number | null;
-  customer_name: string | null;
-  origin: Origin;
-  status: string;
-  checked_at: string | null;
-  source: "phone" | "track" | null;
-  distance_m: number | null;
-  accuracy_m: number | null;
-  fix_age_s: number | null;
-  track_distance_m: number | null;
-  band: Band;
-}
-
-interface LocationChecksPayload {
-  summary: {
-    checked: number;
-    counts: Record<Band, number>;
-    median_m: number | null;
-    max_m: number | null;
-    thresholds: { at_stop_max_m: number; near_max_m: number };
-  };
-  stops: LocationCheckRow[];
-}
+type Band = CheckBand;
 
 // a phone fix this much older than the action was probably a last-known position
 const STALE_FIX_S = 300;
 // the phone and the GPS track disagree by more than this
 const TRACK_DISAGREES_M = 200;
 
-const BAND_STYLE: Record<Band, { bar: string; badge: string }> = {
-  at_stop: { bar: "bg-emerald-500", badge: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  near: { bar: "bg-amber-400", badge: "bg-amber-50 text-amber-800 border-amber-200" },
-  far: { bar: "bg-red-500", badge: "bg-red-50 text-red-700 border-red-200" },
-  no_location: { bar: "bg-gray-300", badge: "bg-gray-50 text-gray-600 border-gray-200" },
-  pending: { bar: "bg-slate-200", badge: "bg-slate-50 text-slate-500 border-slate-200" },
-};
 const BAND_ORDER: Band[] = ["far", "near", "at_stop", "no_location", "pending"];
 const ISSUE_BANDS: Band[] = ["far", "near", "no_location"];
 
-function metres(value: number | null): string {
-  if (value === null) return "—";
-  return value >= 1000 ? `${(value / 1000).toFixed(1)} km` : `${Math.round(value)} m`;
-}
 
 /**
  * Was the driver really at each stop? Distance between the stop and the
@@ -66,12 +34,7 @@ function metres(value: number | null): string {
 export function TripStopLocationChecks({ tripUuid }: { tripUuid: string }) {
   const { t } = useLanguage();
   const [issuesOnly, setIssuesOnly] = useState(false);
-  const { data, isLoading, error } = useQuery<LocationChecksPayload>({
-    queryKey: ["/trip/", tripUuid, "location-checks"],
-    queryFn: () => apiRequest(`/trip/${tripUuid}/location-checks`),
-    enabled: !!tripUuid,
-    retry: false,
-  });
+  const { data, isLoading, error } = useLocationChecks(tripUuid, true);
 
   const rows = useMemo(
     () => (data?.stops ?? []).filter((r) => !issuesOnly || ISSUE_BANDS.includes(r.band)),

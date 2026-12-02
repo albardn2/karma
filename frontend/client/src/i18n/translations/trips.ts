@@ -292,6 +292,8 @@ export const en: Record<string, string> = {
   'trips.locBand.far': "Far",
   'trips.locBand.no_location': "No location",
   'trips.locBand.pending': "Not done yet",
+  'trips.stopPinsLegend': "Stops:",
+  'trips.stopPinsNotReached': "Not reached (cancelled)",
   'trips.locStaleFix': "Fix taken {min} min earlier",
   'trips.locTrackDisagrees': "GPS track says {d}",
 };
@@ -578,6 +580,8 @@ export const ar: Record<string, string> = {
   'trips.locBand.far': "بعيد",
   'trips.locBand.no_location': "لا يوجد موقع",
   'trips.locBand.pending': "لم تُنجز بعد",
+  'trips.stopPinsLegend': "المحطات:",
+  'trips.stopPinsNotReached': "لم يُوصل إليها (ملغاة)",
   'trips.locStaleFix': "الموقع أُخذ قبل {min} دقيقة",
   'trips.locTrackDisagrees': "مسار GPS يقول {d}",
 };
