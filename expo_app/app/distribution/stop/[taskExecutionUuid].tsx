@@ -15,6 +15,7 @@ import { ThemedView } from '@/components/ThemedView';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { NativeHeader } from '@/components/layout/NativeHeader';
 import { apiCall } from '@/utils/api';
+import { getDeviceFix } from '@/utils/deviceFix';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { formatMonthDayTime, parseTs } from '@/utils/date';
 import { findSaleOption, hasRevenueOrderAtStop } from '@/utils/tripStopOutcome';
@@ -82,6 +83,8 @@ export default function StopDetailScreen() {
   const [historyPage, setHistoryPage] = useState(1);
 
   useFocusEffect(React.useCallback(() => { setRefreshKey((k) => k + 1); }, []));
+  // warm the GPS up while the driver fills the form, so Complete gets a fresh fix fast
+  useEffect(() => { getDeviceFix(); }, []);
 
   // How earlier visits to this customer went, newest first. The current stop
   // is excluded — its result is the form right above the table.
@@ -225,9 +228,11 @@ export default function StopDetailScreen() {
     }
     setSubmitting(true);
     try {
+      // where the driver is when completing: the trip page checks it against the stop
+      const deviceLocation = await getDeviceFix();
       const res = await apiCall('/task-execution/complete', {
         method: 'POST',
-        body: JSON.stringify({ uuid: taskExecutionUuid, result }),
+        body: JSON.stringify({ uuid: taskExecutionUuid, result, device_location: deviceLocation }),
       });
       if (res.status !== 200) throw new Error(res.error || t('stopdetail.failedToCompleteStop'));
       router.back();

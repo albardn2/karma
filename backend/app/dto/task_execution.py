@@ -3,6 +3,7 @@ from enum import Enum
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, Dict, Any, List
 from app.dto.utc_datetime import UtcDateTime
+from app.dto.location import DeviceLocation
 
 class OperatorType(str, Enum):
 
@@ -99,6 +100,8 @@ class TaskExecutionComplete(BaseModel):
     completed_by_uuid: Optional[str] = None  # UUID of the user completing the task execution
     uuid: str  # UUID of the task execution to complete
     result: Optional[Dict[str, Any]] = {}  # Result data to store
+    # the phone's position when the driver completed it; stored on trip stops
+    device_location: Optional[DeviceLocation] = None
 
 # --------------------------------------------------------------------------
 # The setup form's strategy pool preview: how many customers each of the

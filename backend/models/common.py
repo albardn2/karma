@@ -2568,6 +2568,16 @@ class TripStop(Base):
     customer = relationship("Customer", back_populates="trip_stops")
     customer_orders = relationship("CustomerOrder", back_populates="trip_stop")
     task_execution_uuid = Column(String(36), ForeignKey("task_execution.uuid"), nullable=True)
+    # TripStopOrigin: how the stop came onto the trip. NULL on stops older than
+    # the column; app/domains/trip/stop_insights.py infers those.
+    origin = Column(String(32), nullable=True)
+    # Where the driver's phone was at the moment that proves the visit: when a
+    # manual stop is added, or when a routed stop is completed. Compared with
+    # `coordinates` to catch stops worked from somewhere else.
+    driver_coordinates = Column(Geometry("POINT", srid=4326, spatial_index=False), nullable=True)
+    driver_accuracy_m = Column(Float, nullable=True)
+    # UTC timestamp of the GPS fix itself, which can be older than the request
+    driver_located_at = Column(DateTime, nullable=True)
 
 
 

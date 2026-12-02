@@ -19,6 +19,9 @@ import { formatMonthDayTime, parseTs } from '@/utils/date';
 import { TripTrackingMap } from '@/components/TripTrackingMap';
 import { TripAnalyticsCard } from '@/components/TripAnalyticsCard';
 import { TripTagFunnels, type TripFunnels } from '@/components/TripTagFunnels';
+import { TripStopTimelineCard } from '@/components/TripStopTimelineCard';
+import { TripLocationChecksCard } from '@/components/TripLocationChecksCard';
+import type { LocationChecks, StopTimeline } from '@/utils/stopInsights';
 import type { TripMapStop } from '@/components/TripMap';
 import { STATUS_BADGE } from '../trips';
 import { formatAmount, money } from '@/utils/money';
@@ -139,6 +142,11 @@ export default function TripDetailScreen() {
   // its own flag: a funnel error shows in the funnel card, the rest of the
   // trip still renders
   const [funnelsFailed, setFunnelsFailed] = useState(false);
+  // each fails into its own card, like the funnels
+  const [timeline, setTimeline] = useState<StopTimeline | null>(null);
+  const [timelineFailed, setTimelineFailed] = useState(false);
+  const [locationChecks, setLocationChecks] = useState<LocationChecks | null>(null);
+  const [locationChecksFailed, setLocationChecksFailed] = useState(false);
 
   // a Retry and a pull-to-refresh can both be in flight; only the request
   // started last may land, or an older failure could replace fresh numbers
@@ -157,12 +165,14 @@ export default function TripDetailScreen() {
   };
 
   const load = async () => {
-    const [tripRes, expRes, actRes, matRes, funnelRes] = await Promise.all([
+    const [tripRes, expRes, actRes, matRes, funnelRes, timelineRes, checksRes] = await Promise.all([
       apiCall<Trip>(`/trip/${uuid}`),
       apiCall<{ expenses: any[] }>(`/expense/?trip_uuid=${uuid}&per_page=100`),
       apiCall<TripActivity>(`/trip/${uuid}/activity`),
       apiCall<{ materials: { uuid: string; name: string }[] }>('/material/?page=1&per_page=100'),
       fetchFunnels(),
+      apiCall<StopTimeline>(`/trip/${uuid}/stop-timeline`),
+      apiCall<LocationChecks>(`/trip/${uuid}/location-checks`),
     ]);
     if (tripRes.data) {
       setTrip(tripRes.data);
@@ -177,6 +187,10 @@ export default function TripDetailScreen() {
     if (matRes.data)
       setMaterials(Object.fromEntries((matRes.data.materials || []).map((m) => [m.uuid, m.name])));
     takeFunnels(funnelRes);
+    setTimeline(timelineRes.data ?? null);
+    setTimelineFailed(!timelineRes.data);
+    setLocationChecks(checksRes.data ?? null);
+    setLocationChecksFailed(!checksRes.data);
     setLoading(false);
     setRefreshing(false);
   };
@@ -493,6 +507,10 @@ export default function TripDetailScreen() {
 
         {/* analytics */}
         <TripAnalyticsCard activity={activity} />
+
+        <TripStopTimelineCard data={timeline} failed={timelineFailed} />
+
+        <TripLocationChecksCard data={locationChecks} failed={locationChecksFailed} />
 
         {/* costs booked to this trip */}
         {tripExpenses.length > 0 && (

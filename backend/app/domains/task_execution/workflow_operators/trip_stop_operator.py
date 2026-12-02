@@ -12,7 +12,8 @@ from app.dto.workflow_execution import (
     WorkflowStatus
 )
 from app.adapters.unit_of_work.sqlalchemy_unit_of_work import SqlAlchemyUnitOfWork
-from app.dto.trip_stop import TripStopStatus
+from app.dto.trip_stop import MANUAL_ORIGINS, TripStopStatus
+from app.domains.trip_stop.driver_location import record_driver_location
 
 
 class SkipReason(str, Enum):
@@ -89,6 +90,9 @@ class TripStopOperator(OperatorInterface):
         }
         trip_stop.sales_outcome = sales_outcome
         trip_stop.notes = operator_schema.notes
+        # a manual stop's proof of visit is where the driver was when adding it
+        if trip_stop.origin not in MANUAL_ORIGINS:
+            record_driver_location(trip_stop, payload.device_location)
         uow.trip_stop_repository.save(trip_stop, commit=False)
         task_exe.result = operator_schema.model_dump(mode="json")
         task_exe.status = WorkflowStatus.COMPLETED.value
