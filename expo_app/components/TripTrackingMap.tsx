@@ -105,20 +105,52 @@ function stopPinStyle(stop: TripMapStop, colored: boolean) {
 
 const MEASURE_LINE = '#111827';
 
+interface MeasuredLine {
+  from: LatLng;
+  to: LatLng;
+  distanceM: number | null;
+}
+
+// On iOS the map's children go through React Native's legacy view interop,
+// which applies an insert anywhere but the end of the children only on the
+// map's next prop update; until then the native child list is out of step and
+// a later insert or remove throws (NSRangeException in -[AIRMap
+// insertReactSubview:atIndex:]). So on iOS map children are never mounted or
+// remounted mid-list: they stay mounted and change through props.
+const STABLE_MAP_CHILDREN = Platform.OS === 'ios';
+
+// where a hidden, still-mounted map child sits (see STABLE_MAP_CHILDREN)
+const REST: LatLng = { latitude: DEFAULT_REGION.latitude, longitude: DEFAULT_REGION.longitude };
+
+/** A path drawn once it has two points; on iOS it is mounted from the start,
+ * collapsed onto `rest` until then. */
+function MapPath({ points, rest, color, width }: { points: LatLng[]; rest: LatLng; color: string; width: number }) {
+  const drawable = points.length > 1;
+  if (!drawable && !STABLE_MAP_CHILDREN) return null;
+  return <Polyline coordinates={drawable ? points : [rest, rest]} strokeColor={color} strokeWidth={width} tappable={false} />;
+}
+
 /** A dashed line from a stop to where its distance was measured from, labeled
- * with the distance at its midpoint. */
-function DistanceLine({ from, to, distanceM }: { from: LatLng; to: LatLng; distanceM: number | null }) {
+ * with the distance at its midpoint. `line` null hides it; on iOS it then stays
+ * mounted, collapsed onto `rest` and transparent. */
+function DistanceLine({ line, rest }: { line: MeasuredLine | null; rest: LatLng }) {
+  if (!line && !STABLE_MAP_CHILDREN) return null;
+  const from = line?.from ?? rest;
+  const to = line?.to ?? rest;
   const mid = { latitude: (from.latitude + to.latitude) / 2, longitude: (from.longitude + to.longitude) / 2 };
+  const opacity = line ? 1 : 0;
+  // Android draws a custom marker once (tracksViewChanges off): a new label is a new marker
+  const labelKey = STABLE_MAP_CHILDREN ? 'label' : `label-${line?.distanceM}`;
   return (
     <>
-      <Polyline coordinates={[from, to]} strokeColor={MEASURE_LINE} strokeWidth={2} lineDashPattern={[6, 6]} zIndex={50} />
-      <Marker coordinate={to} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} zIndex={51}>
+      <Polyline coordinates={[from, to]} strokeColor={MEASURE_LINE} strokeWidth={2} lineDashPattern={[6, 6]} zIndex={50} tappable={false} />
+      <Marker coordinate={to} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} opacity={opacity} zIndex={51}>
         <View style={styles.measuredDot} />
       </Marker>
       {/* anchored by its bottom edge, a little above the midpoint, so it does not cover the line */}
-      <Marker key={`label-${distanceM}`} coordinate={mid} anchor={{ x: 0.5, y: 1.4 }} tracksViewChanges={false} zIndex={52}>
+      <Marker key={labelKey} coordinate={mid} anchor={{ x: 0.5, y: 1.4 }} tracksViewChanges={false} opacity={opacity} zIndex={52}>
         <View style={styles.distanceLabel}>
-          <ThemedText style={styles.distanceLabelText}>{metres(distanceM)}</ThemedText>
+          <ThemedText style={styles.distanceLabelText}>{metres(line?.distanceM ?? null)}</ThemedText>
         </View>
       </Marker>
     </>
@@ -407,7 +439,8 @@ export function TripTrackingMap({
             Tapping one draws its distance line. */}
         {mutedStops.map((s) => (
           <Marker
-            key={`${s.taskExecutionUuid}-${s.band ?? ''}`}
+            // Android redraws a frozen custom marker only when it is remounted
+            key={STABLE_MAP_CHILDREN ? s.taskExecutionUuid : `${s.taskExecutionUuid}-${s.band ?? ''}`}
             coordinate={{ latitude: s.lat as number, longitude: s.lng as number }}
             anchor={{ x: 0.5, y: 0.5 }}
             tracksViewChanges={false}
@@ -419,24 +452,25 @@ export function TripTrackingMap({
           </Marker>
         ))}
 
-        {focused && focused.measuredFrom && (
-          <DistanceLine
-            from={{ latitude: focused.lat as number, longitude: focused.lng as number }}
-            to={{ latitude: focused.measuredFrom.lat, longitude: focused.measuredFrom.lng }}
-            distanceM={focused.distanceM ?? null}
-          />
-        )}
+        <DistanceLine
+          line={
+            focused && focused.measuredFrom
+              ? {
+                  from: { latitude: focused.lat as number, longitude: focused.lng as number },
+                  to: { latitude: focused.measuredFrom.lat, longitude: focused.measuredFrom.lng },
+                  distanceM: focused.distanceM ?? null,
+                }
+              : null
+          }
+          rest={REST}
+        />
 
         {/* stored path (grey) */}
-        {storedPoints.length > 1 && (
-          <Polyline coordinates={storedPoints} strokeColor="#9ca3af" strokeWidth={3} />
-        )}
+        <MapPath points={storedPoints} rest={REST} color="#9ca3af" width={3} />
 
         {mode === 'live' ? (
           <>
-            {liveTrail.length > 1 && (
-              <Polyline coordinates={liveTrail} strokeColor="#16a34a" strokeWidth={4} />
-            )}
+            <MapPath points={liveTrail} rest={REST} color="#16a34a" width={4} />
             {live && (
               // keyed on the colour: a custom-view marker does not redraw its children
               // on its own, so a fresh/stale flip remounts it instead
@@ -449,9 +483,7 @@ export function TripTrackingMap({
           </>
         ) : (
           <>
-            {traversed.length > 1 && (
-              <Polyline coordinates={traversed} strokeColor="#5469D4" strokeWidth={4} />
-            )}
+            <MapPath points={traversed} rest={REST} color="#5469D4" width={4} />
             {playbackPos && (
               <Marker coordinate={playbackPos} anchor={{ x: 0.5, y: 0.5 }} zIndex={999}>
                 <View style={styles.playHalo}>
