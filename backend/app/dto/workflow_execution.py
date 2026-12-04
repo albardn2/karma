@@ -118,6 +118,15 @@ class WorkflowExecutionPage(BaseModel):
     pages: int = Field(..., description="Total pages available")
 
 
+class RemoveStopParams(BaseModel):
+    """Take a stop off a trip under way. `skip_customer` also tags its customer
+    skip_distribution."""
+    model_config = ConfigDict(extra="forbid")
+
+    task_execution_uuid: str  # the trip_stop task execution to remove
+    skip_customer: bool = False
+
+
 class SkipAndFinishParams(BaseModel):
     """Finish a trip now: its unvisited stops are cancelled. `notes` is the same
     optional note the finish step takes."""

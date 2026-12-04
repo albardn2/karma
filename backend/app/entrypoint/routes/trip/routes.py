@@ -28,6 +28,7 @@ from app.dto.workflow_execution import WorkflowStatus
 from app.domains.customer.auto_tags import INTEREST_KEY, SALE_KEY
 from app.domains.trip.domain import TripDomain
 from app.domains.trip.tag_funnels import COUNTED_STOP_STATUSES, build_trip_payload, trip_window
+from app.dto.trip_stop import TripStopStatus
 from app.domains.trip.list_filters import (
     assigned_to_clause,
     assignee_options,
@@ -328,7 +329,12 @@ def get_trip_activity(uuid: str):
                 "index": stop.index,
                 "customer_uuid": stop.customer_uuid,
                 "customer_name": customer_name(stop.customer),
-                "status": task_exe.status if task_exe else stop.status,
+                # a stop removed from the trip is cancelled while its task is
+                # skipped; "skipped" here would read as a visit with a skipped outcome
+                "status": (
+                    stop.status if stop.status == TripStopStatus.CANCELLED.value or not task_exe
+                    else task_exe.status
+                ),
                 "outcome": stop.outcome,
                 "notes": stop.notes,
                 "coordinates": latlon,  # "lat,lon"

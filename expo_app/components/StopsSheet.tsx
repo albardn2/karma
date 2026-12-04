@@ -45,6 +45,7 @@ export function StopsSheet({
   onAddStop,
   onAddExpense,
   onSetCurrent,
+  onRemove,
   onResort,
   resorting,
   armedStopUuid,
@@ -60,11 +61,13 @@ export function StopsSheet({
   // corner, since this is where the driver's thumb already is
   onAddExpense?: () => void;
   onSetCurrent?: (stop: SheetStop) => void;
+  // Take an upcoming or current stop off the trip (long press, then Remove)
+  onRemove?: (stop: SheetStop) => void;
   // Reorder the stops that are still open, nearest-first from the driver's
   // current position — the plan made this morning is not the plan at 3pm.
   onResort?: () => void | Promise<unknown>;
   resorting?: boolean;
-  // The armed "Set current" selection is lifted to the parent so a tap
+  // The armed row (Set current / Remove) is lifted to the parent so a tap
   // anywhere else — on the map or in this list — dismisses it.
   armedStopUuid?: string | null;
   onArm?: (uuid: string | null) => void;
@@ -182,13 +185,14 @@ export function StopsSheet({
               const last = i === stops.length - 1;
               // Only a future, not-yet-started stop can be promoted to current.
               const canSetCurrent = !!onSetCurrent && !isCurrent && s.status === 'not_started';
+              const canRemove = !!onRemove && (s.status === 'not_started' || s.status === 'in_progress');
               const armed = armedStopUuid === s.taskExecutionUuid;
               return (
                 <TouchableOpacity
                   key={s.taskExecutionUuid}
                   style={[styles.row, isCurrent && styles.rowCurrent, armed && styles.rowArmed]}
                   onPress={() => (armedStopUuid ? onArm?.(null) : onStopPress(s))}
-                  onLongPress={() => canSetCurrent && onArm?.(s.taskExecutionUuid)}
+                  onLongPress={() => (canSetCurrent || canRemove) && onArm?.(s.taskExecutionUuid)}
                   delayLongPress={300}
                   testID={`sheet-stop-${s.tripStopUuid}`}
                 >
@@ -201,13 +205,26 @@ export function StopsSheet({
                     <ThemedText style={[styles.rowStatus, { color }]}>{STATUS_LABEL_KEY[s.status] ? t(STATUS_LABEL_KEY[s.status]) : s.status}</ThemedText>
                   </View>
                   {armed ? (
-                    <TouchableOpacity
-                      style={styles.setCurrentBtn}
-                      onPress={() => { onArm?.(null); onSetCurrent?.(s); }}
-                      testID={`sheet-set-current-${s.tripStopUuid}`}
-                    >
-                      <ThemedText style={styles.setCurrentText}>{t('sheet.setCurrent')}</ThemedText>
-                    </TouchableOpacity>
+                    <View style={styles.armedActions}>
+                      {canRemove && (
+                        <TouchableOpacity
+                          style={styles.removeBtn}
+                          onPress={() => { onArm?.(null); onRemove?.(s); }}
+                          testID={`sheet-remove-${s.tripStopUuid}`}
+                        >
+                          <ThemedText style={styles.removeText}>{t('sheet.remove')}</ThemedText>
+                        </TouchableOpacity>
+                      )}
+                      {canSetCurrent && (
+                        <TouchableOpacity
+                          style={styles.setCurrentBtn}
+                          onPress={() => { onArm?.(null); onSetCurrent?.(s); }}
+                          testID={`sheet-set-current-${s.tripStopUuid}`}
+                        >
+                          <ThemedText style={styles.setCurrentText}>{t('sheet.setCurrent')}</ThemedText>
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   ) : (
                     isCurrent && <ThemedText style={styles.chevron}>{FORWARD_GLYPH}</ThemedText>
                   )}
@@ -283,6 +300,9 @@ const styles = StyleSheet.create({
   rowArmed: { backgroundColor: 'rgba(84,105,212,0.06)', borderRadius: 10, marginHorizontal: -8, paddingHorizontal: 8 },
   setCurrentBtn: { backgroundColor: '#5469D4', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
   setCurrentText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  armedActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  removeBtn: { borderRadius: 8, borderWidth: 1, borderColor: '#fecaca', backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 7 },
+  removeText: { color: '#dc2626', fontWeight: '700', fontSize: 13 },
   rail: { width: 24, alignItems: 'center', alignSelf: 'stretch' },
   dot: { width: 14, height: 14, borderRadius: 7, marginTop: 14, borderWidth: 2, borderColor: '#fff' },
   line: { flex: 1, width: 2, backgroundColor: 'rgba(0,0,0,0.12)', marginTop: 2 },

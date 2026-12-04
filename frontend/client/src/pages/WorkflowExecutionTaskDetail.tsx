@@ -50,6 +50,7 @@ import { TripOperatorMap } from "@/components/map/TripOperatorMap";
 import { CustomerLocationMap } from "@/components/map/CustomerLocationMap";
 import { CreateOrderDialog } from "@/components/customer-orders/CreateOrderDialog";
 import { AddStopDialog } from "@/components/trips/AddStopDialog";
+import { RemoveStopButton } from "@/components/trips/RemoveStopButton";
 import { CreateRoutingStrategyDialog, type EditableStrategy } from "@/components/trips/CreateRoutingStrategyDialog";
 import { StrategyPoolPreview } from "@/components/trips/StrategyPoolPreview";
 import { CreateTripExpenseDialog } from "@/components/expenses/CreateTripExpenseDialog";
@@ -113,7 +114,12 @@ export default function WorkflowExecutionTaskDetail() {
     enabled: !!executionUuid,
   });
 
-  const taskExecutions = workflowExecution?.task_executions || [];
+  // a stop removed from the trip (POST .../remove-stop) is a skipped step that
+  // nothing depends on any more: it is no step of the run, and the trip page
+  // lists it as cancelled
+  const taskExecutions = (workflowExecution?.task_executions || []).filter(
+    (te) => !(te.operator === "trip_stop_operator" && te.status === "skipped"),
+  );
 
   // Auto-select IN_PROGRESS task or first task
   useEffect(() => {
@@ -1001,6 +1007,13 @@ export default function WorkflowExecutionTaskDetail() {
   const canPlainFinish = finishTaskExecution?.status === "in_progress" && openStopCount === 0;
   const canSkipAndFinish =
     canAddStop && workflowExecution?.status === "in_progress" && !canPlainFinish;
+  // an upcoming or current stop of a trip under way; the server also refuses
+  // one with an outcome, order, payment or stock movement recorded at it
+  const canRemoveSelectedStop =
+    canAddStop &&
+    workflowExecution?.status === "in_progress" &&
+    selectedTaskExecution?.operator === "trip_stop_operator" &&
+    (selectedTaskExecution.status === "not_started" || selectedTaskExecution.status === "in_progress");
 
   const renderFormField = (field: TaskInputField) => {
     const key = field.name;
@@ -1598,9 +1611,18 @@ export default function WorkflowExecutionTaskDetail() {
               {selectedTaskExecution && (
                 <Card>
                   <CardHeader>
-                    <CardTitle>
-                      {selectedTaskExecution.name || t('workflows.taskExecution')}
-                    </CardTitle>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <CardTitle>
+                        {selectedTaskExecution.name || t('workflows.taskExecution')}
+                      </CardTitle>
+                      {canRemoveSelectedStop && (
+                        <RemoveStopButton
+                          workflowExecutionUuid={executionUuid}
+                          taskExecutionUuid={selectedTaskExecution.uuid}
+                          onRemoved={(currentUuid) => setSelectedTaskExecutionUuid(currentUuid)}
+                        />
+                      )}
+                    </div>
                     <p className="text-sm text-gray-500">
                       {selectedTaskExecution.status === "completed" ? (
                         t('workflows.taskCompletedMessage')

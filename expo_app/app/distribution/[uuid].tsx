@@ -226,8 +226,19 @@ export default function ExecutionDetailScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uuid, refreshKey]);
 
+  // a stop removed from the trip (POST .../remove-stop) is a skipped step that
+  // nothing depends on any more: it is no step of the run, and the trip page
+  // lists it as cancelled
+  const runTasks = useMemo(
+    () =>
+      (execution?.task_executions || []).filter(
+        (te) => !(te.operator === 'trip_stop_operator' && te.status === 'skipped')
+      ),
+    [execution]
+  );
+
   const orderedTasks = useMemo(() => {
-    const tasks = [...(execution?.task_executions || [])];
+    const tasks = [...runTasks];
     tasks.sort((a, b) => {
       const wa = OPERATOR_ORDER[a.operator || ''] ?? 99;
       const wb = OPERATOR_ORDER[b.operator || ''] ?? 99;
@@ -235,7 +246,7 @@ export default function ExecutionDetailScreen() {
       return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
     });
     return tasks;
-  }, [execution]);
+  }, [runTasks]);
 
   const activeTask = useMemo(() => orderedTasks.find((t) => t.status === 'in_progress') || null, [orderedTasks]);
 
@@ -290,8 +301,8 @@ export default function ExecutionDetailScreen() {
   // stop tasks + a stable signature so the per-stop fetch only re-runs when the
   // set of stops or their statuses actually change (not on every focus refresh)
   const stopTasks = useMemo(
-    () => (execution?.task_executions || []).filter((t) => t.operator === 'trip_stop_operator'),
-    [execution]
+    () => runTasks.filter((t) => t.operator === 'trip_stop_operator'),
+    [runTasks]
   );
   // uuid + status + CHAIN: a re-sort can leave every status untouched and only
   // rewire depends_on (you are already next to the current stop, the tail
@@ -352,7 +363,7 @@ export default function ExecutionDetailScreen() {
       // order by the actual visit sequence (dependency chain), so done stops
       // stay in place at the top, the current stop follows, then upcoming — and
       // an ad-hoc stop lands where it was spliced in (as current), not last.
-      const rank = chainRank(execution?.task_executions || []);
+      const rank = chainRank(runTasks);
       built.sort((a, b) => {
         const ra = rank[a.taskExecutionUuid] ?? 0;
         const rb = rank[b.taskExecutionUuid] ?? 0;
@@ -400,12 +411,12 @@ export default function ExecutionDetailScreen() {
     [stopTasks]
   );
 
-  // drop the armed "Set current" selection once it's no longer an upcoming stop
+  // drop the armed row (Set current / Remove) once its stop is no longer open
   useEffect(() => {
     if (!armedStopUuid) return;
     const s = tripStops.find((t) => t.taskExecutionUuid === armedStopUuid);
-    if (!s || s.status !== 'not_started' || s.tripStopUuid === currentStopUuid) setArmedStopUuid(null);
-  }, [tripStops, armedStopUuid, currentStopUuid]);
+    if (!s || (s.status !== 'not_started' && s.status !== 'in_progress')) setArmedStopUuid(null);
+  }, [tripStops, armedStopUuid]);
 
   const progress = useMemo(() => {
     const total = orderedTasks.length;
@@ -440,6 +451,30 @@ export default function ExecutionDetailScreen() {
       return;
     }
     await fetchExecution(false);
+  };
+
+  // Take a stop off the trip, optionally tagging its customer skip_distribution
+  // so strategies filtering on that tag leave them out of later trips. The
+  // server refuses a stop with an outcome, order, payment or stock movement.
+  const removeStop = (s: { taskExecutionUuid: string; customerName: string }) => {
+    if (!execution) return;
+    setArmedStopUuid(null);
+    const send = async (skipCustomer: boolean) => {
+      const res = await apiCall(`/workflow-execution/${execution.uuid}/remove-stop`, {
+        method: 'POST',
+        body: JSON.stringify({ task_execution_uuid: s.taskExecutionUuid, skip_customer: skipCustomer }),
+      });
+      if (res.status !== 200) {
+        Alert.alert(t('trip.error'), errorMessage(res.error, t('trip.couldNotRemoveStop')));
+        return;
+      }
+      await fetchExecution(false);
+    };
+    Alert.alert(t('trip.removeStopTitle'), t('trip.removeStopConfirm', { name: s.customerName }), [
+      { text: t('trip.cancel'), style: 'cancel' },
+      { text: t('trip.removeStop'), style: 'destructive', onPress: () => send(false) },
+      { text: t('trip.removeStopAndSkip'), style: 'destructive', onPress: () => send(true) },
+    ]);
   };
 
   // Reorder the remaining stops nearest-first from where the driver is now.
@@ -673,6 +708,7 @@ export default function ExecutionDetailScreen() {
             onAddStop={() => router.push({ pathname: '/distribution/add-stop', params: { executionUuid: execution.uuid } })}
             onAddExpense={() => router.push({ pathname: '/distribution/expense', params: { executionUuid: execution.uuid } })}
             onSetCurrent={setCurrentStop}
+            onRemove={removeStop}
             onResort={pendingStopCount > 0 ? resortStops : undefined}
             resorting={resorting}
             armedStopUuid={armedStopUuid}

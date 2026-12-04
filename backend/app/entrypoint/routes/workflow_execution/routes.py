@@ -550,6 +550,41 @@ def skip_and_finish(uuid: str):
         uow.commit()
     return jsonify(result), 200
 
+@workflow_execution_blueprint.route("/<string:uuid>/remove-stop", methods=["POST"])
+@jwt_required()
+@scopes_required(
+    PermissionScope.ADMIN.value,
+    PermissionScope.SUPER_ADMIN.value,
+    PermissionScope.OPERATION_MANAGER.value,
+    PermissionScope.OPERATOR.value,
+    PermissionScope.DRIVER.value,
+    PermissionScope.SALES.value)
+def remove_stop(uuid: str):
+    """Take an upcoming or current stop off a trip under way, optionally tagging
+    its customer skip_distribution. See app/domains/trip/remove_stop.py."""
+    from app.domains.trip.remove_stop import remove_trip_stop
+    from app.dto.workflow_execution import RemoveStopParams
+
+    params = RemoveStopParams(**(request.get_json(silent=True) or {}))
+    with SqlAlchemyUnitOfWork() as uow:
+        workflow_exe = uow.workflow_execution_repository.find_one(uuid=uuid, is_deleted=False)
+        if not workflow_exe:
+            raise NotFoundError(f"workflow_exe not found with uuid: {uuid}")
+        # rewires the stop chain, so it must not interleave with another writer
+        # of this run (app/domains/workflow_execution/run_lock.py)
+        lock_run(uow, workflow_exe)
+        _assert_execution_access(uow, workflow_exe)
+
+        result = remove_trip_stop(
+            uow=uow,
+            workflow_exe=workflow_exe,
+            task_execution_uuid=params.task_execution_uuid,
+            skip_customer=params.skip_customer,
+            removed_by_uuid=get_jwt_identity(),
+        )
+        uow.commit()
+    return jsonify(result), 200
+
 # # Route to update a Workflow
 # @workflow_execution_blueprint.route("/<string:uuid>", methods=["PUT"])
 # @jwt_required()
