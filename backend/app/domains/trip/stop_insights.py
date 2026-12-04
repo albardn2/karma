@@ -39,6 +39,9 @@ MANUAL_STOP_AFTER = timedelta(minutes=2)
 # phone's position as its location (stops that predate the origin column)
 CREATED_AT_THE_DOOR_WITHIN = timedelta(minutes=2)
 
+# a stop nobody worked: cancelled by skip-and-finish or a cancelled run (the
+# task execution says so), or removed from the trip (the trip_stop says so; its
+# task execution is skipped)
 UNWORKED_STATUSES = (TripStopStatus.CANCELLED.value,)
 
 
@@ -61,6 +64,7 @@ class _Stop:
     index: Optional[int]
     customer_name: Optional[str]
     status: str
+    unworked: bool
     outcome: Optional[str]
     origin: str
     created_at: datetime
@@ -70,7 +74,7 @@ class _Stop:
 
 _STOPS_SQL = text("""
     SELECT ts.uuid, ts.index, COALESCE(c.company_name, c.full_name) AS customer_name,
-           COALESCE(te.status, ts.status) AS status, ts.outcome, ts.origin,
+           COALESCE(te.status, ts.status) AS status, ts.status AS stop_status, ts.outcome, ts.origin,
            ts.created_at, te.start_time, te.end_time, c.created_at AS customer_created_at,
            MIN(ts.created_at) OVER () AS first_created_at
     FROM trip_stop ts
@@ -120,7 +124,7 @@ def location_checks(uow, trip) -> dict:
     """Distance between each stop and the driver at its proof-of-visit moment."""
     stops = _load_stops(uow, trip)
     measured = _measure(uow, trip, [s for s in stops if _checked_at(s) is not None])
-    rows = [_check_row(s, measured.get(s.uuid)) for s in stops if s.status not in UNWORKED_STATUSES]
+    rows = [_check_row(s, measured.get(s.uuid)) for s in stops if not s.unworked]
     rows.sort(key=lambda r: (r["distance_m"] is None, -(r["distance_m"] or 0)))
     return {"summary": _check_summary(rows), "stops": rows}
 
@@ -129,7 +133,7 @@ def stop_timeline(uow, trip) -> dict:
     """Worked stops in the order they were finished, each with the time since the
     previous one finished, when the driver arrived, and when it was finished."""
     worked = sorted(
-        (s for s in _load_stops(uow, trip) if s.completed_at and s.status not in UNWORKED_STATUSES),
+        (s for s in _load_stops(uow, trip) if s.completed_at and not s.unworked),
         key=lambda s: s.completed_at,
     )
     window_starts = _window_starts(trip, worked)
@@ -152,7 +156,9 @@ def _load_stops(uow, trip) -> list[_Stop]:
     return [
         _Stop(
             uuid=r["uuid"], index=r["index"], customer_name=r["customer_name"],
-            status=r["status"], outcome=r["outcome"], origin=_origin(r, trip.start_time),
+            status=r["status"],
+            unworked=r["status"] in UNWORKED_STATUSES or r["stop_status"] in UNWORKED_STATUSES,
+            outcome=r["outcome"], origin=_origin(r, trip.start_time),
             created_at=r["created_at"], started_at=r["start_time"], completed_at=r["end_time"],
         )
         for r in rows

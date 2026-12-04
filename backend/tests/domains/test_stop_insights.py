@@ -16,8 +16,8 @@ FIRST_STOP_AT = TRIP_START - timedelta(hours=2)
 
 
 def stop(origin=TripStopOrigin.ROUTE.value, created_at=FIRST_STOP_AT, started_at=None,
-         completed_at=None, status="completed", uuid="s1"):
-    return si._Stop(uuid=uuid, index=0, customer_name="Shop", status=status, outcome=None,
+         completed_at=None, status="completed", uuid="s1", unworked=False):
+    return si._Stop(uuid=uuid, index=0, customer_name="Shop", status=status, unworked=unworked, outcome=None,
                     origin=origin, created_at=created_at, started_at=started_at,
                     completed_at=completed_at)
 
@@ -169,3 +169,35 @@ class TestTimeline:
         summary = si._timeline_summary(rows)
         assert (summary["with_arrival"], summary["total_on_site_s"], summary["average_on_site_s"]) == (2, 360, 180)
         assert summary["longest_stop_uuid"] == "c"
+
+
+# --- stops nobody worked --------------------------------------------------------
+
+def _loaded(status, stop_status):
+    row = {"uuid": "s1", "index": 0, "customer_name": "Shop", "status": status, "stop_status": stop_status,
+           "outcome": None, "origin": TripStopOrigin.ROUTE.value, "created_at": FIRST_STOP_AT,
+           "start_time": None, "end_time": FIRST_STOP_AT, "customer_created_at": None,
+           "first_created_at": FIRST_STOP_AT}
+    uow = SimpleNamespace(account_uuid="acc-1", session=SimpleNamespace(
+        execute=lambda *a, **k: SimpleNamespace(mappings=lambda: SimpleNamespace(all=lambda: [row]))))
+    return si._load_stops(uow, SimpleNamespace(uuid="trip-1", start_time=TRIP_START))[0]
+
+
+@pytest.mark.parametrize("status, stop_status, unworked", [
+    ("skipped", "cancelled", True),     # removed from the trip
+    ("cancelled", "cancelled", True),   # skip-and-finish
+    ("cancelled", "in_progress", True), # a cancelled run
+    ("completed", "skipped", False),    # visited, outcome skipped:*
+    ("completed", "completed", False),
+])
+def test_a_stop_is_unworked_when_its_task_or_the_stop_itself_is_cancelled(status, stop_status, unworked):
+    assert _loaded(status, stop_status).unworked is unworked
+
+
+def test_a_removed_stop_has_no_location_check(monkeypatch):
+    removed = stop(uuid="gone", status="skipped", unworked=True, completed_at=TRIP_START)
+    kept = stop(uuid="kept", status="in_progress")
+    monkeypatch.setattr(si, "_load_stops", lambda uow, trip: [removed, kept])
+    monkeypatch.setattr(si, "_measure", lambda uow, trip, stops: {})
+    out = si.location_checks(SimpleNamespace(), SimpleNamespace())
+    assert [r["stop_uuid"] for r in out["stops"]] == ["kept"]

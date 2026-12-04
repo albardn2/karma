@@ -135,12 +135,10 @@ class TaskExecutionDomain:
             uow=uow, task_execution=task_exe
         )
 
-        # if all tasks are completed, mark workflow execution as completed
-        all_tasks = uow.task_execution_repository.find_all(
-            workflow_execution_uuid=task_exe.workflow_execution_uuid,
-            status=WorkflowStatus.COMPLETED.value
-        )
-        if len(all_tasks) == len(task_exe.workflow_execution.task_executions):
+        # the run is done once every step is completed or deliberately skipped
+        # (a stop removed from the trip, app/domains/trip/remove_stop.py)
+        done = (WorkflowStatus.COMPLETED.value, WorkflowStatus.SKIPPED.value)
+        if all(te.status in done for te in task_exe.workflow_execution.task_executions):
             workflow_execution = task_exe.workflow_execution
             workflow_execution.status = WorkflowStatus.COMPLETED.value
             workflow_execution.end_time = datetime.now()
