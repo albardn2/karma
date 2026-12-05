@@ -8,6 +8,7 @@ import { DeleteAccountButton } from '@/components/DeleteAccountButton';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { money, perCurrency } from '@/utils/money';
 import { formatNumericDate, parseTs, plainDate, plainDayOfMonth, todayPlain } from '@/utils/date';
+import { COMPANY_ACCOUNTS_IN_APP } from '@/utils/storePolicy';
 
 interface LedgerEntry {
   uuid: string;
@@ -133,8 +134,10 @@ export default function AccountSettingsScreen() {
         // exactly this path: a trailing slash is a 404 here, not a redirect
         endpoint="/account/billing"
         heading={(b) => b.company_name || t('account.noName')}
-        rows={rows}
-        sections={[
+        // where the store forbids showing what the company is billed
+        // (utils/storePolicy.ts) only the company and account deletion remain
+        rows={COMPANY_ACCOUNTS_IN_APP ? rows : () => []}
+        sections={!COMPANY_ACCOUNTS_IN_APP ? [] : [
           {
             title: t('account.history'),
             isEmpty: (b) => !b.entries?.length,
@@ -185,11 +188,13 @@ export default function AccountSettingsScreen() {
         ]}
         footer={(b) => (
           <>
-            <ThemedText style={styles.footer}>{t('account.readOnly')}</ThemedText>
+            {COMPANY_ACCOUNTS_IN_APP && (
+              <ThemedText style={styles.footer}>{t('account.readOnly')}</ThemedText>
+            )}
             {/* the ledger is hard-capped server-side with no total and no working page
                 param, so a full page is the only truncation signal that exists and there is
                 nothing a "load more" control could send */}
-            {b.entries?.length === 100 && (
+            {COMPANY_ACCOUNTS_IN_APP && b.entries?.length === 100 && (
               <ThemedText style={styles.footer}>{t('account.truncated')}</ThemedText>
             )}
             <DeleteAccountButton />

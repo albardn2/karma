@@ -141,6 +141,7 @@ export function ModuleDetailScreen<T>({
   const record = useApiQuery<T>(endpoint);
   const { refreshing, onRefresh } = usePullToRefresh(record.refetch);
   const item = record.data ?? null;
+  const detailRows = item ? rows(item) : [];
   const loading = record.isPending;
   const failed = record.isError;
   // a deleted or never-existing record is not a load failure: retrying cannot help
@@ -275,25 +276,27 @@ export function ModuleDetailScreen<T>({
               </View>
             )}
 
-            <View style={styles.card}>
-              {rows(item).map(([label, value, layout]) =>
-                layout === 'text' ? (
-                  <View key={label} style={styles.textRow}>
-                    <ThemedText style={styles.rowLabel}>{label}</ThemedText>
-                    <ThemedText style={styles.textValue} selectable>
-                      {value}
-                    </ThemedText>
-                  </View>
-                ) : (
-                  <View key={label} style={styles.row}>
-                    <ThemedText style={styles.rowLabel}>{label}</ThemedText>
-                    <ThemedText style={styles.rowValue} numberOfLines={3}>
-                      {value}
-                    </ThemedText>
-                  </View>
-                ),
-              )}
-            </View>
+            {detailRows.length > 0 && (
+              <View style={styles.card}>
+                {detailRows.map(([label, value, layout]) =>
+                  layout === 'text' ? (
+                    <View key={label} style={styles.textRow}>
+                      <ThemedText style={styles.rowLabel}>{label}</ThemedText>
+                      <ThemedText style={styles.textValue} selectable>
+                        {value}
+                      </ThemedText>
+                    </View>
+                  ) : (
+                    <View key={label} style={styles.row}>
+                      <ThemedText style={styles.rowLabel}>{label}</ThemedText>
+                      <ThemedText style={styles.rowValue} numberOfLines={3}>
+                        {value}
+                      </ThemedText>
+                    </View>
+                  ),
+                )}
+              </View>
+            )}
 
             {sections?.map((sec) => (
               <View key={sec.title}>
