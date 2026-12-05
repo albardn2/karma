@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/ThemedText';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { LinearGradient } from 'expo-linear-gradient';
+import { COMPANY_ACCOUNTS_IN_APP } from '@/utils/storePolicy';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -108,15 +109,21 @@ export default function LoginScreen() {
               </LinearGradient>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.signupLink}
-              onPress={() => router.push('/signup')}
-              disabled={isLoading}
-              hitSlop={8}
-              testID="login-signup-link"
-            >
-              <ThemedText style={styles.signupLinkText}>{t('login.createCompanyAccount')}</ThemedText>
-            </TouchableOpacity>
+            {COMPANY_ACCOUNTS_IN_APP ? (
+              <TouchableOpacity
+                style={styles.signupLink}
+                onPress={() => router.push('/signup')}
+                disabled={isLoading}
+                hitSlop={8}
+                testID="login-signup-link"
+              >
+                <ThemedText style={styles.signupLinkText}>{t('login.createCompanyAccount')}</ThemedText>
+              </TouchableOpacity>
+            ) : (
+              <ThemedText style={styles.accountHint} testID="login-account-hint">
+                {t('login.accountFromAdministrator')}
+              </ThemedText>
+            )}
           </ThemedView>
         </KeyboardAvoidingView>
       </LinearGradient>
@@ -248,6 +255,13 @@ const styles = StyleSheet.create({
   signupLink: {
     alignSelf: 'center',
     paddingVertical: 4,
+  },
+  accountHint: {
+    alignSelf: 'center',
+    textAlign: 'center',
+    fontSize: 13,
+    opacity: 0.6,
+    paddingHorizontal: 8,
   },
   signupLinkText: {
     fontSize: 14,

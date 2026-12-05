@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
@@ -23,6 +23,7 @@ import {
   signupProblem,
   toSignupPayload,
 } from '@/utils/signupForm';
+import { COMPANY_ACCOUNTS_IN_APP } from '@/utils/storePolicy';
 
 /**
  * Typed-in passwords, without iOS's generated "strong password".
@@ -51,6 +52,12 @@ const PASSWORD_INPUT: TextInputProps = {
  * owner verifies it; this screen never navigates anywhere itself on success.
  */
 export default function SignupScreen() {
+  // a deep link must not reach the form where the store forbids it (utils/storePolicy.ts)
+  if (!COMPANY_ACCOUNTS_IN_APP) return <Redirect href="/login" />;
+  return <SignupForm />;
+}
+
+function SignupForm() {
   const { signup } = useAuth();
   const { t, lang } = useLanguage();
   const router = useRouter();
