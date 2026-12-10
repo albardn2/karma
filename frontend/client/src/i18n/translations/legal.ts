@@ -14,11 +14,11 @@ export const en: Record<string, string> = {
   'legal.brand': 'Karma Group',
   'legal.privacyLink': 'Privacy Policy',
   'legal.supportLink': 'Support',
-  'legal.lastUpdated': 'Last updated: November 20, 2026',
+  'legal.lastUpdated': 'Last updated: December 10, 2026',
 
   'legal.privacy.title': 'Privacy Policy',
   'legal.privacy.intro':
-    'This policy explains what information the Karma Group app and website (crm-prod.karma-grp.com) collect, how it is used, and the choices you have. Karma Group is based in Syria. If you have any question about this policy, email us at {email}.',
+    'This policy explains what information the Karma Group app and website (crm-prod.karma-grp.com) collect, how it is used, and the choices you have. On Google Play the app is listed as "Karma Distribution" (package com.karmagrp.business) by the developer albardn2. The app, the website and this policy are provided by Zaid Al-Bardan, who operates Karma Group; "we" and "us" in this policy mean Zaid Al-Bardan. Karma Group is based in Syria. If you have any question about this policy, email us at {email}.',
 
   'legal.privacy.s1.title': 'Who we are',
   'legal.privacy.s1.body':
@@ -90,11 +90,11 @@ export const ar: Record<string, string> = {
   'legal.brand': 'Karma Group',
   'legal.privacyLink': 'سياسة الخصوصية',
   'legal.supportLink': 'الدعم',
-  'legal.lastUpdated': 'آخر تحديث: 20 نوفمبر 2026',
+  'legal.lastUpdated': 'آخر تحديث: 10 ديسمبر 2026',
 
   'legal.privacy.title': 'سياسة الخصوصية',
   'legal.privacy.intro':
-    'توضح هذه السياسة المعلومات التي يجمعها تطبيق Karma Group وموقعه (\u2068crm\u2011prod.karma\u2011grp.com\u2069)، وكيفية استخدامها، والخيارات المتاحة لك. مقر Karma Group في سوريا. لأي سؤال حول هذه السياسة، راسلنا على \u2068{email}\u2069.',
+    'توضح هذه السياسة المعلومات التي يجمعها تطبيق Karma Group وموقعه (\u2068crm\u2011prod.karma\u2011grp.com\u2069)، وكيفية استخدامها، والخيارات المتاحة لك. يظهر التطبيق على Google Play باسم \u2068Karma Distribution\u2069 (الحزمة \u2068com.karmagrp.business\u2069) لدى المطوّر \u2068albardn2\u2069. يقدّم التطبيق والموقع وهذه السياسة \u2068Zaid Al\u2011Bardan\u2069، الذي يدير Karma Group، ويُقصد بضمير «نحن» في هذه السياسة \u2068Zaid Al\u2011Bardan\u2069. مقر Karma Group في سوريا. لأي سؤال حول هذه السياسة، راسلنا على \u2068{email}\u2069.',
 
   'legal.privacy.s1.title': 'من نحن',
   'legal.privacy.s1.body':
