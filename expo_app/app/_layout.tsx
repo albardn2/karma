@@ -4,7 +4,7 @@ import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Appearance, View } from 'react-native';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/hooks/useColorScheme';
@@ -16,6 +16,11 @@ import { KioskScreen } from '@/components/attendance/KioskScreen';
 import { isKioskUser } from '@/utils/attendance';
 import { AssistantFab } from '@/components/assistant/AssistantFab';
 import { queryClient } from '@/utils/queryClient';
+
+// Screens are designed for light mode only (white cards, dark text), so the app
+// ignores the device's dark appearance. app.json's userInterfaceStyle does the
+// same for native UI in store builds; this also covers dev clients built before it.
+Appearance.setColorScheme('light');
 
 function NavigationContent() {
   const { isAuthenticated, loading, isVerified, user } = useAuth();
