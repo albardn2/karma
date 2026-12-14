@@ -102,8 +102,10 @@ export function InvoiceReceiptPreview({
       <Rule />
       {receipt.lines.map((line, i) => (
         <div key={i} className="mb-1.5">
-          <div dir="auto" className="font-semibold text-start">
-            {line.material_name}
+          {/* starts on the invoice's side whatever the name's language; the
+              isolate keeps the name's own word order */}
+          <div className="font-semibold text-start" data-testid="receipt-line-name">
+            <bdi>{line.material_name}</bdi>
           </div>
           <Row
             label={
