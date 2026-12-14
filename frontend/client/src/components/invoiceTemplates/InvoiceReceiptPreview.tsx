@@ -8,6 +8,7 @@ import {
   receiptMoney,
   receiptQuantity,
   receiptUnit,
+  type ReceiptLabel,
 } from "@/lib/invoiceReceipt";
 
 // Sized for the print head, not the screen: a 203 dpi head prints a 24-dot
@@ -47,6 +48,16 @@ export function InvoiceReceiptPreview({ receipt }: { receipt: InvoiceReceipt }) 
       strong: false,
     })),
   ];
+  // phone, then the tax and registration numbers, each only when set
+  const identifiers = (
+    [
+      ["phone", template.phone],
+      ["taxId", template.tax_id],
+      ["commercialRegister", template.commercial_register],
+      ["industrialRegister", template.industrial_register],
+      ["industrialDecision", template.industrial_decision],
+    ] as const
+  ).filter((entry): entry is readonly [ReceiptLabel, string] => !!entry[1]?.trim());
   const footer = localizedLines(template.footer_text, template.footer_text_ar, language);
 
   return (
@@ -62,16 +73,11 @@ export function InvoiceReceiptPreview({ receipt }: { receipt: InvoiceReceipt }) 
             {text}
           </div>
         ))}
-        {template.phone && (
-          <div>
-            {label("phone")}: <span dir="ltr">{template.phone}</span>
+        {identifiers.map(([key, value]) => (
+          <div key={key}>
+            {label(key)}: <span dir="ltr">{value}</span>
           </div>
-        )}
-        {template.tax_id && (
-          <div>
-            {label("taxId")}: <span dir="ltr">{template.tax_id}</span>
-          </div>
-        )}
+        ))}
       </div>
 
       <Rule />

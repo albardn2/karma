@@ -37,6 +37,9 @@ class InvoiceTemplateFields(BaseModel):
     address_ar: Optional[str] = None
     phone: Optional[str] = Field(None, max_length=60)
     tax_id: Optional[str] = Field(None, max_length=60)
+    commercial_register: Optional[str] = Field(None, max_length=60)
+    industrial_register: Optional[str] = Field(None, max_length=60)
+    industrial_decision: Optional[str] = Field(None, max_length=60)
     footer_text: Optional[str] = None
     footer_text_ar: Optional[str] = None
     show_customer: bool = True
@@ -63,6 +66,9 @@ class InvoiceTemplateUpdate(BaseModel):
     address_ar: Optional[str] = None
     phone: Optional[str] = Field(None, max_length=60)
     tax_id: Optional[str] = Field(None, max_length=60)
+    commercial_register: Optional[str] = Field(None, max_length=60)
+    industrial_register: Optional[str] = Field(None, max_length=60)
+    industrial_decision: Optional[str] = Field(None, max_length=60)
     footer_text: Optional[str] = None
     footer_text_ar: Optional[str] = None
     show_customer: Optional[bool] = None

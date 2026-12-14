@@ -45,6 +45,9 @@ const EMPTY: InvoiceTemplateFields = {
   address_ar: "",
   phone: "",
   tax_id: "",
+  commercial_register: "",
+  industrial_register: "",
+  industrial_decision: "",
   footer_text: "",
   footer_text_ar: "",
   show_customer: true,
@@ -60,6 +63,9 @@ const TEXT_FIELDS = [
   "address_ar",
   "phone",
   "tax_id",
+  "commercial_register",
+  "industrial_register",
+  "industrial_decision",
   "footer_text",
   "footer_text_ar",
 ] as const;
@@ -67,8 +73,9 @@ const SWITCHES = ["show_customer", "show_due_date", "show_amount_due", "show_not
 
 function fieldsOf(template: InvoiceTemplate | null, companyName: string): InvoiceTemplateFields {
   if (!template) return { ...EMPTY, company_name: companyName };
-  const { uuid: _uuid, printable_dots: _dots, ...fields } = template;
-  return fields;
+  // Only the editable fields: the API rejects read-only ones such as created_at.
+  const keys = Object.keys(EMPTY) as (keyof InvoiceTemplateFields)[];
+  return Object.fromEntries(keys.map((key) => [key, template[key] ?? EMPTY[key]])) as InvoiceTemplateFields;
 }
 
 /** Blank optional text goes to the API as null, so a cleared field clears. */
@@ -185,6 +192,15 @@ export function InvoiceTemplateDialog({ open, onOpenChange, template, companyNam
               <TextField label={t("invoiceTemplates.addressAr")} value={fields.address_ar} onChange={(v) => set("address_ar", v)} dir="rtl" multiline />
               <TextField label={t("invoiceTemplates.phone")} value={fields.phone} onChange={(v) => set("phone", v)} dir="ltr" />
               <TextField label={t("invoiceTemplates.taxId")} value={fields.tax_id} onChange={(v) => set("tax_id", v)} dir="ltr" />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <TextField label={t("invoiceTemplates.commercialRegister")} value={fields.commercial_register} onChange={(v) => set("commercial_register", v)} dir="ltr" />
+              <TextField label={t("invoiceTemplates.industrialRegister")} value={fields.industrial_register} onChange={(v) => set("industrial_register", v)} dir="ltr" />
+              <TextField label={t("invoiceTemplates.industrialDecision")} value={fields.industrial_decision} onChange={(v) => set("industrial_decision", v)} dir="ltr" />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
               <TextField label={t("invoiceTemplates.footer")} value={fields.footer_text} onChange={(v) => set("footer_text", v)} dir="ltr" multiline />
               <TextField label={t("invoiceTemplates.footerAr")} value={fields.footer_text_ar} onChange={(v) => set("footer_text_ar", v)} dir="rtl" multiline />
             </div>

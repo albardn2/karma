@@ -23,6 +23,9 @@ export interface InvoiceTemplate {
   address_ar: string | null;
   phone: string | null;
   tax_id: string | null;
+  commercial_register: string | null;
+  industrial_register: string | null;
+  industrial_decision: string | null;
   footer_text: string | null;
   footer_text_ar: string | null;
   show_customer: boolean;
@@ -74,6 +77,9 @@ const LABELS = {
   dueDate: { en: "Due", ar: "الاستحقاق" },
   phone: { en: "Tel", ar: "هاتف" },
   taxId: { en: "Tax No.", ar: "الرقم الضريبي" },
+  commercialRegister: { en: "Commercial Reg.", ar: "سجل تجاري" },
+  industrialRegister: { en: "Industrial Reg.", ar: "سجل صناعي" },
+  industrialDecision: { en: "Industrial Decision", ar: "قرار صناعي" },
   item: { en: "Item", ar: "المادة" },
   qty: { en: "Qty", ar: "الكمية" },
   price: { en: "Price", ar: "السعر" },
