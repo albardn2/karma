@@ -51,22 +51,27 @@ const GS = 0x1d;
 const BAND_ROWS = 255;
 const FEED_LINES_AFTER = 4;
 
-/** The bytes that print `bitmap` and feed the paper clear of the tear bar. */
-export function rasterJob(bitmap: MonoBitmap): Uint8Array {
+/**
+ * The bytes that print each bitmap in turn, feeding the paper clear of the
+ * tear bar after each one so the copies tear apart.
+ */
+export function rasterJob(bitmaps: MonoBitmap[]): Uint8Array {
   const parts: Uint8Array[] = [Uint8Array.of(ESC, 0x40)]; // initialize
-  for (let top = 0; top < bitmap.height; top += BAND_ROWS) {
-    const rows = Math.min(BAND_ROWS, bitmap.height - top);
-    // GS v 0 m xL xH yL yH: raster bit image, normal density
-    parts.push(
-      Uint8Array.of(
-        GS, 0x76, 0x30, 0x00,
-        bitmap.widthBytes & 0xff, bitmap.widthBytes >> 8,
-        rows & 0xff, rows >> 8,
-      ),
-      bitmap.data.subarray(top * bitmap.widthBytes, (top + rows) * bitmap.widthBytes),
-    );
+  for (const bitmap of bitmaps) {
+    for (let top = 0; top < bitmap.height; top += BAND_ROWS) {
+      const rows = Math.min(BAND_ROWS, bitmap.height - top);
+      // GS v 0 m xL xH yL yH: raster bit image, normal density
+      parts.push(
+        Uint8Array.of(
+          GS, 0x76, 0x30, 0x00,
+          bitmap.widthBytes & 0xff, bitmap.widthBytes >> 8,
+          rows & 0xff, rows >> 8,
+        ),
+        bitmap.data.subarray(top * bitmap.widthBytes, (top + rows) * bitmap.widthBytes),
+      );
+    }
+    parts.push(Uint8Array.of(ESC, 0x64, FEED_LINES_AFTER)); // print and feed n lines
   }
-  parts.push(Uint8Array.of(ESC, 0x64, FEED_LINES_AFTER)); // print and feed n lines
 
   const job = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   let offset = 0;

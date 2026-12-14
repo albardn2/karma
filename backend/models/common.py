@@ -3006,5 +3006,9 @@ class InvoiceTemplate(Base):
     show_due_date = Column(Boolean, nullable=False, default=False)
     show_amount_due = Column(Boolean, nullable=False, default=True)
     show_notes = Column(Boolean, nullable=False, default=False)
+    # a space at the end for the receiver to sign by hand
+    show_signature = Column(Boolean, nullable=False, default=False)
+    # print a second copy for the merchant after the customer's original
+    print_merchant_copy = Column(Boolean, nullable=False, default=False)
 
     is_deleted = Column(Boolean, nullable=False, default=False)
