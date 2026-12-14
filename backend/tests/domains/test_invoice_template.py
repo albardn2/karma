@@ -274,3 +274,13 @@ def test_a_new_invoice_is_stamped_with_the_next_invoice_number(monkeypatch):
     )
 
     assert [inv.invoice_number for inv in saved] == [next_number]
+
+
+def test_template_carries_the_business_registration_numbers():
+    registrations = dict(
+        commercial_register="12345", industrial_register="678", industrial_decision="90/2026",
+    )
+
+    read = InvoiceTemplateDomain.to_read(template_row("t", **registrations))
+
+    assert {k: getattr(read, k) for k in registrations} == registrations

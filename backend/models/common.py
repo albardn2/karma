@@ -2995,6 +2995,10 @@ class InvoiceTemplate(Base):
     address_ar = Column(Text, nullable=True)
     phone = Column(String(60), nullable=True)
     tax_id = Column(String(60), nullable=True)
+    # Syrian business registrations printed under the tax number when set
+    commercial_register = Column(String(60), nullable=True)   # سجل تجاري
+    industrial_register = Column(String(60), nullable=True)   # سجل صناعي
+    industrial_decision = Column(String(60), nullable=True)   # قرار صناعي
     footer_text = Column(Text, nullable=True)
     footer_text_ar = Column(Text, nullable=True)
 
