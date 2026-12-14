@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { InvoiceTemplatesTab } from "@/components/invoiceTemplates/InvoiceTemplatesTab";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -115,6 +116,9 @@ export default function AccountSettings() {
           <TabsList>
             <TabsTrigger value="billing" data-testid="tab-billing">
               {t("accountSettings.billing")}
+            </TabsTrigger>
+            <TabsTrigger value="invoice-templates" data-testid="tab-invoice-templates">
+              {t("invoiceTemplates.title")}
             </TabsTrigger>
           </TabsList>
 
@@ -304,6 +308,10 @@ export default function AccountSettings() {
                 </Card>
               </>
             )}
+          </TabsContent>
+
+          <TabsContent value="invoice-templates" className="pt-4">
+            <InvoiceTemplatesTab companyName={data?.company_name ?? ""} />
           </TabsContent>
         </Tabs>
       </div>

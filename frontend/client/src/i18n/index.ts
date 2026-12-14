@@ -5,6 +5,7 @@
 // Placeholders use {name} syntax and are substituted by t(key, vars).
 
 import * as accountSettings from './translations/accountSettings';
+import * as invoiceTemplates from './translations/invoiceTemplates';
 import * as rolePresets from './translations/rolePresets';
 import * as roleDashboards from './translations/roleDashboards';
 import * as assistantAdmin from './translations/assistantAdmin';
@@ -49,6 +50,7 @@ export const LANGUAGE_LABELS: Record<Lang, string> = {
 
 const modules = [
   accountSettings,
+  invoiceTemplates,
   rolePresets,
   roleDashboards,
   assistantAdmin,
