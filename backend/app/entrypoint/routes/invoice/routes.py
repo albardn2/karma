@@ -18,6 +18,8 @@ from app.domains.invoice.domain import InvoiceDomain
 from app.dto.invoice import InvoiceStatus
 from app.dto.auth import PermissionScope
 from app.entrypoint.routes.common.auth import scopes_required
+from app.domains.invoice_template.domain import InvoiceTemplateDomain
+from app.dto.invoice_template import InvoiceReceiptParams
 from app.entrypoint.routes.common.auth import add_logged_user_to_payload
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
@@ -51,6 +53,21 @@ def get_invoice(uuid: str):
         if not inv:
             raise NotFoundError('Invoice not found')
         result = InvoiceRead.from_orm(inv).model_dump(mode='json')
+    return jsonify(result), 200
+#
+@invoice_blueprint.route('/<string:uuid>/receipt', methods=['GET'])
+@jwt_required()
+@scopes_required(PermissionScope.ADMIN.value,
+                 PermissionScope.SUPER_ADMIN.value,
+                 PermissionScope.ACCOUNTANT.value,
+                 PermissionScope.SALES.value,
+                 PermissionScope.DRIVER.value)
+def get_invoice_receipt(uuid: str):
+    """The invoice as it prints with a template (?template_uuid=, else the
+    company's default) and a language (?language=, else the template's)."""
+    params = InvoiceReceiptParams(**request.args)
+    with SqlAlchemyUnitOfWork() as uow:
+        result = InvoiceTemplateDomain.receipt(uow=uow, invoice_uuid=uuid, params=params).model_dump(mode='json')
     return jsonify(result), 200
 #
 @invoice_blueprint.route('/<string:uuid>', methods=['PUT'])

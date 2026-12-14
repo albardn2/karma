@@ -87,6 +87,9 @@
                 "create",
                 "read"
             ],
+            "invoice_template": [
+                "read"
+            ],
             "location": [
                 "read"
             ],
@@ -210,6 +213,9 @@
             ],
             "invoice_item": [
                 "create",
+                "read"
+            ],
+            "invoice_template": [
                 "read"
             ],
             "location": [
@@ -352,6 +358,12 @@
             ],
             "invoice": [
                 "read"
+            ],
+            "invoice_template": [
+                "create",
+                "read",
+                "update",
+                "delete"
             ],
             "location": [
                 "read"
@@ -637,6 +649,9 @@
                 "create",
                 "read"
             ],
+            "invoice_template": [
+                "read"
+            ],
             "location": [
                 "read"
             ],
@@ -777,6 +792,9 @@
                 "create",
                 "read"
             ],
+            "invoice_template": [
+                "read"
+            ],
             "location": [
                 "read"
             ],
@@ -915,6 +933,9 @@
             ],
             "invoice_item": [
                 "create",
+                "read"
+            ],
+            "invoice_template": [
                 "read"
             ],
             "location": [

@@ -507,9 +507,15 @@ class CustomerOrderItem(Base):
 
 class Invoice(Base):
     __tablename__ = "invoice"
+    __table_args__ = (
+        UniqueConstraint('account_uuid', 'invoice_number', name='uq_invoice_account_number'),
+    )
 
     uuid = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     account_uuid = Column(String(36), ForeignKey('account.uuid'), nullable=False, index=True)
+    # 1, 2, 3, ... per company, the number printed on the invoice; handed out by
+    # InvoiceNumberCounter so two checkouts at the same moment never share one
+    invoice_number = Column(Integer, nullable=False)
     created_by_uuid = Column(String(36), ForeignKey('user.uuid'), nullable=True)
     customer_uuid = Column(String(36), ForeignKey("customer.uuid"), nullable=False)
     customer_order_uuid = Column(String(36), ForeignKey("customer_order.uuid"), nullable=False)
@@ -2941,3 +2947,60 @@ class DataBrowserAuditLog(Base):
     per_page = Column(Integer, nullable=True)
     result_total = Column(Integer, nullable=True)         # matching rows (the "number of entries")
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class InvoiceNumberCounter(Base):
+    """The last invoice number handed out per company.
+
+    One row per account, bumped with an atomic upsert (see
+    InvoiceDomain.next_invoice_number), so concurrent checkouts serialize on
+    this row instead of racing on max(invoice_number) + 1.
+    """
+    __tablename__ = 'invoice_number_counter'
+
+    account_uuid = Column(String(36), ForeignKey('account.uuid'), primary_key=True)
+    last_number = Column(Integer, nullable=False, default=0)
+
+
+class InvoiceTemplate(Base):
+    """How a company's printed invoice looks: paper width, language and the
+    header and footer text. A company may keep several (one per printer or per
+    branch); the one with is_default is used when the printer does not choose.
+    """
+    __tablename__ = 'invoice_template'
+    __table_args__ = (
+        # at most one live default per company
+        Index(
+            'uq_invoice_template_default',
+            'account_uuid',
+            unique=True,
+            postgresql_where=text('is_default = true AND is_deleted = false'),
+        ),
+    )
+
+    uuid = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    account_uuid = Column(String(36), ForeignKey('account.uuid'), nullable=False, index=True)
+    created_by_uuid = Column(String(36), ForeignKey('user.uuid'), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    name = Column(String(120), nullable=False)
+    is_default = Column(Boolean, nullable=False, default=False)
+    paper_width_mm = Column(Integer, nullable=False)   # 58 or 80
+    language = Column(String(8), nullable=False)       # ar, en or both
+
+    company_name = Column(String(200), nullable=True)
+    company_name_ar = Column(String(200), nullable=True)
+    address = Column(Text, nullable=True)
+    address_ar = Column(Text, nullable=True)
+    phone = Column(String(60), nullable=True)
+    tax_id = Column(String(60), nullable=True)
+    footer_text = Column(Text, nullable=True)
+    footer_text_ar = Column(Text, nullable=True)
+
+    show_customer = Column(Boolean, nullable=False, default=True)
+    show_due_date = Column(Boolean, nullable=False, default=False)
+    show_amount_due = Column(Boolean, nullable=False, default=True)
+    show_notes = Column(Boolean, nullable=False, default=False)
+
+    is_deleted = Column(Boolean, nullable=False, default=False)
