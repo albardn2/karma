@@ -18,7 +18,12 @@ const FONT_DOTS = { 58: 22, 80: 24 } as const;
 const PADDING_DOTS = 8;
 
 // First-strong isolates: a number keeps its own direction inside an Arabic line.
-const isolate = (text: string) => `⁨${text}⁩`;
+const isolate = (text: string) => `\u2068${text}\u2069`;
+
+// Android sets a paragraph's direction, and so its alignment, from its first
+// strong character and ignores writingDirection: a leading mark makes a line
+// that starts with a name in the other language still start on the invoice's side.
+const DIRECTION_MARK = { rtl: '\u200F', ltr: '\u200E' } as const;
 
 interface Props {
   receipt: InvoiceReceipt;
@@ -105,7 +110,9 @@ export const ReceiptView = forwardRef<View, Props>(function ReceiptView({ receip
       {rule}
       {receipt.lines.map((line, i) => (
         <View key={i} style={{ marginBottom: 4 * dot }}>
-          <Text style={[bold, styles.startText]}>{line.material_name}</Text>
+          <Text style={[bold, styles.startText]}>
+            {`${DIRECTION_MARK[direction]}${isolate(line.material_name)}`}
+          </Text>
           {row(
             `${isolate(receiptQuantity(line.quantity))} ${receiptUnit(line.unit, language)} × ${money(line.price_per_unit)}`,
             money(line.total_price),
