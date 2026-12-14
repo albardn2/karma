@@ -14,6 +14,12 @@ on:
   # this is the only way to redeploy it on demand.
   workflow_dispatch:
 
+# One frontend prod deploy at a time, for the same reason as the backend deploy:
+# parallel runs race on the droplet's compose stack. A later run waits.
+concurrency:
+  group: frontend-prod-deploy
+  cancel-in-progress: false
+
 permissions:
   contents: read
   packages: write
