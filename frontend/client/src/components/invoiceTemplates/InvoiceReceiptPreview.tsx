@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   type InvoiceReceipt,
   localizedLines,
+  type ReceiptCopy,
   receiptDate,
   receiptDirection,
   receiptLabel,
@@ -34,7 +35,14 @@ function Row({ label, value, bold }: { label: ReactNode; value: ReactNode; bold?
  * One printed invoice, drawn at the printer's exact width in dots, black on
  * white, so a template can be judged as it will come out of the printer.
  */
-export function InvoiceReceiptPreview({ receipt }: { receipt: InvoiceReceipt }) {
+export function InvoiceReceiptPreview({
+  receipt,
+  copy,
+}: {
+  receipt: InvoiceReceipt;
+  /** which copy this is, when the template prints more than one */
+  copy: ReceiptCopy | null;
+}) {
   const { template, language } = receipt;
   const label = (key: Parameters<typeof receiptLabel>[0]) => receiptLabel(key, language);
   const money = (amount: number) => receiptMoney(amount, receipt.currency);
@@ -67,6 +75,11 @@ export function InvoiceReceiptPreview({ receipt }: { receipt: InvoiceReceipt }) 
       className="bg-white text-black leading-snug shadow-md ring-1 ring-gray-200 px-2 py-4"
       style={{ width: template.printable_dots, fontSize: FONT_PX[template.paper_width_mm] }}
     >
+      {copy && (
+        <div className="mb-2 border-2 border-black py-0.5 text-center font-bold" data-testid={`receipt-copy-${copy}`}>
+          {label(copy)}
+        </div>
+      )}
       <div className="text-center space-y-0.5">
         {header.map(({ text, strong }, i) => (
           <div key={i} className={strong ? "font-bold text-[1.15em]" : ""}>
@@ -124,6 +137,15 @@ export function InvoiceReceiptPreview({ receipt }: { receipt: InvoiceReceipt }) 
           <div>
             {label("notes")}: <span dir="auto">{receipt.notes}</span>
           </div>
+        </>
+      )}
+
+      {template.show_signature && (
+        <>
+          <Rule />
+          <div>{label("signature")}:</div>
+          {/* room to sign by hand, closed by a line to sign on */}
+          <div className="h-[3em] border-b-2 border-black" data-testid="receipt-signature" />
         </>
       )}
 

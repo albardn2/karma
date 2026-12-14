@@ -35,8 +35,8 @@ def template_row(uuid, is_default=False, updated_at=OLD, **overrides):
         uuid=uuid, account_uuid="acc-1", name=uuid, is_default=is_default, paper_width_mm=58,
         language="ar", company_name=COMPANY, company_name_ar=None, address=None, address_ar=None,
         phone=None, tax_id=None, footer_text=None, footer_text_ar=None, show_customer=True,
-        show_due_date=False, show_amount_due=True, show_notes=False, is_deleted=False,
-        created_by_uuid=None, created_at=OLD, updated_at=updated_at,
+        show_due_date=False, show_amount_due=True, show_notes=False, show_signature=False,
+        print_merchant_copy=False, is_deleted=False, created_by_uuid=None, created_at=OLD, updated_at=updated_at,
     )
     fields.update(overrides)
     return InvoiceTemplateModel(**fields)
@@ -284,3 +284,17 @@ def test_template_carries_the_business_registration_numbers():
     read = InvoiceTemplateDomain.to_read(template_row("t", **registrations))
 
     assert {k: getattr(read, k) for k in registrations} == registrations
+
+
+def test_template_carries_the_signature_and_merchant_copy_switches():
+    switches = dict(show_signature=True, print_merchant_copy=True)
+
+    read = InvoiceTemplateDomain.to_read(template_row("t", **switches))
+
+    assert {k: getattr(read, k) for k in switches} == switches
+
+
+def test_fallback_template_prints_one_copy_without_a_signature():
+    read = InvoiceTemplateDomain.fallback(uow_with())
+
+    assert (read.show_signature, read.print_merchant_copy) == (False, False)

@@ -9,6 +9,7 @@ import {
   receiptMoney,
   receiptQuantity,
   receiptUnit,
+  type ReceiptCopy,
   type ReceiptLabel,
 } from '@/utils/invoiceReceipt';
 
@@ -24,13 +25,15 @@ interface Props {
   receipt: InvoiceReceipt;
   /** screen points per printer dot: 1 / PixelRatio.get() draws one pixel per dot */
   dot: number;
+  /** which copy this is, when the template prints more than one */
+  copy: ReceiptCopy | null;
 }
 
 /**
  * One printed invoice, black on white, laid out at the printer's width in dots.
  * The same drawing is shown on screen and snapshotted for the printer.
  */
-export const ReceiptView = forwardRef<View, Props>(function ReceiptView({ receipt, dot }, ref) {
+export const ReceiptView = forwardRef<View, Props>(function ReceiptView({ receipt, dot, copy }, ref) {
   const { template, language } = receipt;
   const direction = receiptDirection(language);
   const fontSize = FONT_DOTS[template.paper_width_mm] * dot;
@@ -76,6 +79,11 @@ export const ReceiptView = forwardRef<View, Props>(function ReceiptView({ receip
         { direction, width: template.printable_dots * dot, padding: PADDING_DOTS * dot },
       ]}
     >
+      {copy && (
+        <View style={[styles.copyBox, { borderWidth: 2 * dot, marginBottom: 6 * dot }]}>
+          <Text style={[bold, styles.centreText]}>{label(copy)}</Text>
+        </View>
+      )}
       <View style={styles.centred}>
         {localizedLines(template.company_name, template.company_name_ar, language).map((line, i) => (
           <Text key={`name-${i}`} style={[bold, styles.centreText, { fontSize: fontSize * 1.15, lineHeight: fontSize * 1.5 }]}>
@@ -127,6 +135,15 @@ export const ReceiptView = forwardRef<View, Props>(function ReceiptView({ receip
         </>
       )}
 
+      {template.show_signature && (
+        <>
+          {rule}
+          <Text style={[text, styles.startText]}>{`${label('signature')}:`}</Text>
+          {/* room to sign by hand, closed by a line to sign on */}
+          <View style={{ height: fontSize * 3, borderBottomWidth: 2 * dot, borderColor: '#000' }} />
+        </>
+      )}
+
       {footer.length > 0 && (
         <>
           {rule}
@@ -144,6 +161,7 @@ export const ReceiptView = forwardRef<View, Props>(function ReceiptView({ receip
 const styles = StyleSheet.create({
   paper: { backgroundColor: '#fff' },
   centred: { alignItems: 'center' },
+  copyBox: { borderColor: '#000' },
   centreText: { textAlign: 'center' },
   startText: { alignSelf: 'flex-start' },
   dashes: { borderColor: '#000', borderStyle: 'dashed' },

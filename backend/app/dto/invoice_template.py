@@ -46,6 +46,8 @@ class InvoiceTemplateFields(BaseModel):
     show_due_date: bool = False
     show_amount_due: bool = True
     show_notes: bool = False
+    show_signature: bool = False
+    print_merchant_copy: bool = False
 
 
 class InvoiceTemplateCreate(InvoiceTemplateFields):
@@ -75,6 +77,8 @@ class InvoiceTemplateUpdate(BaseModel):
     show_due_date: Optional[bool] = None
     show_amount_due: Optional[bool] = None
     show_notes: Optional[bool] = None
+    show_signature: Optional[bool] = None
+    print_merchant_copy: Optional[bool] = None
 
 
 class InvoiceTemplateRead(InvoiceTemplateFields):

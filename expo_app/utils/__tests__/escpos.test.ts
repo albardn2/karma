@@ -52,9 +52,21 @@ describe('rasterJob', () => {
   const INIT = [0x1b, 0x40];
   const FEED = [0x1b, 0x64, 4];
 
+  it('feeds after each copy so the copies tear apart', () => {
+    const original = { widthBytes: 1, height: 1, data: Uint8Array.of(0xaa) };
+    const merchant = { widthBytes: 1, height: 1, data: Uint8Array.of(0x55) };
+    expect(Array.from(rasterJob([original, merchant]))).toEqual([
+      ...INIT,
+      0x1d, 0x76, 0x30, 0x00, 1, 0, 1, 0, 0xaa,
+      ...FEED,
+      0x1d, 0x76, 0x30, 0x00, 1, 0, 1, 0, 0x55,
+      ...FEED,
+    ]);
+  });
+
   it('initializes, sends one raster command, then feeds', () => {
     const bitmap = { widthBytes: 2, height: 3, data: Uint8Array.from([1, 2, 3, 4, 5, 6]) };
-    expect(Array.from(rasterJob(bitmap))).toEqual([
+    expect(Array.from(rasterJob([bitmap]))).toEqual([
       ...INIT,
       0x1d, 0x76, 0x30, 0x00, 2, 0, 3, 0,
       1, 2, 3, 4, 5, 6,
@@ -65,7 +77,7 @@ describe('rasterJob', () => {
   it('splits a tall image into bands of at most 255 rows', () => {
     const height = 300;
     const bitmap = { widthBytes: 1, height, data: new Uint8Array(height) };
-    const job = rasterJob(bitmap);
+    const job = rasterJob([bitmap]);
     const secondBand = INIT.length + RASTER_HEADER_BYTES + 255;
     expect(Array.from(job.subarray(INIT.length + 6, INIT.length + 8))).toEqual([255, 0]);
     expect(Array.from(job.subarray(secondBand, secondBand + RASTER_HEADER_BYTES))).toEqual([

@@ -29,6 +29,7 @@ import {
   type PaperWidth,
   emptyTestInvoice,
   PRINTABLE_DOTS,
+  receiptCopies,
   type TestInvoice,
   testReceipt,
 } from "@/lib/invoiceReceipt";
@@ -57,6 +58,8 @@ const EMPTY: InvoiceTemplateFields = {
   show_due_date: false,
   show_amount_due: true,
   show_notes: false,
+  show_signature: false,
+  print_merchant_copy: false,
 };
 
 const TEXT_FIELDS = [
@@ -72,7 +75,14 @@ const TEXT_FIELDS = [
   "footer_text",
   "footer_text_ar",
 ] as const;
-const SWITCHES = ["show_customer", "show_due_date", "show_amount_due", "show_notes"] as const;
+const SWITCHES = [
+  "show_customer",
+  "show_due_date",
+  "show_amount_due",
+  "show_notes",
+  "show_signature",
+  "print_merchant_copy",
+] as const;
 
 function fieldsOf(template: InvoiceTemplate | null, companyName: string): InvoiceTemplateFields {
   if (!template) return { ...EMPTY, company_name: companyName };
@@ -238,7 +248,11 @@ export function InvoiceTemplateDialog({ open, onOpenChange, template, companyNam
               {t("invoiceTemplates.previewHint", { width: fields.paper_width_mm })}
             </p>
             <div className="overflow-x-auto rounded-md bg-gray-100 p-4 flex justify-center">
-              <InvoiceReceiptPreview receipt={preview} />
+              <div className="space-y-6">
+                {receiptCopies(fields).map((copy) => (
+                  <InvoiceReceiptPreview key={copy ?? "single"} receipt={preview} copy={copy} />
+                ))}
+              </div>
             </div>
             <TestInvoiceForm invoice={testInvoice} onChange={setTestInvoice} template={fields} />
           </div>

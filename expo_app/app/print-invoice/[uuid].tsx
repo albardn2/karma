@@ -17,7 +17,7 @@ import { BottomSheetModal } from '@/components/BottomSheetModal';
 import { ReceiptView } from '@/components/invoicePrinting/ReceiptView';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useApiQuery } from '@/hooks/useApiQuery';
-import type { InvoiceReceipt, InvoiceTemplatePage } from '@/utils/invoiceReceipt';
+import { type InvoiceReceipt, type InvoiceTemplatePage, receiptCopies } from '@/utils/invoiceReceipt';
 import { rasterJob } from '@/utils/escpos';
 import { snapshotReceipt } from '@/utils/receiptSnapshot';
 import {
@@ -63,22 +63,27 @@ export default function PrintInvoiceScreen() {
     loadSavedPrinter().then(setPrinter);
   }, []);
 
-  // The printer's copy: one screen pixel per dot, drawn off screen.
-  const captureView = useRef<View>(null);
+  // What the printer gets, one view per copy: one screen pixel per dot, drawn off screen.
+  const captureViews = useRef<(View | null)[]>([]);
+  const copies = receipt ? receiptCopies(receipt.template) : [];
 
   const busy = status.kind === 'preparing' || status.kind === 'sending';
 
   const print = async () => {
-    if (!receipt || !captureView.current) return;
+    const views = captureViews.current.slice(0, copies.length);
+    if (!receipt || views.length < copies.length || views.some((view) => !view)) return;
     if (!printer) {
       setPickerOpen(true);
       return;
     }
     setStatus({ kind: 'preparing' });
     try {
-      const bitmap = await snapshotReceipt(captureView.current, receipt.template.printable_dots);
+      const bitmaps = [];
+      for (const view of views as View[]) {
+        bitmaps.push(await snapshotReceipt(view, receipt.template.printable_dots));
+      }
       setStatus({ kind: 'sending', progress: 0 });
-      await sendToPrinter(printer, rasterJob(bitmap), (progress) =>
+      await sendToPrinter(printer, rasterJob(bitmaps), (progress) =>
         setStatus({ kind: 'sending', progress }),
       );
       setStatus({ kind: 'done' });
@@ -140,8 +145,13 @@ export default function PrintInvoiceScreen() {
             )}
 
             <View style={styles.previewBox} testID="print-preview">
-              <ReceiptView receipt={receipt} dot={previewDot} />
+              <ReceiptView receipt={receipt} dot={previewDot} copy={copies[0]} />
             </View>
+            {copies.length > 1 && (
+              <ThemedText style={styles.copiesNote} testID="print-copies-note">
+                {t('print.twoCopies')}
+              </ThemedText>
+            )}
 
             <View style={styles.card}>
               <View style={styles.printerText}>
@@ -182,11 +192,17 @@ export default function PrintInvoiceScreen() {
           </View>
 
           <View style={styles.offscreen} pointerEvents="none">
-            <ReceiptView
-              ref={captureView}
-              receipt={receipt}
-              dot={1 / PixelRatio.get()}
-            />
+            {copies.map((copy, index) => (
+              <ReceiptView
+                key={copy ?? 'single'}
+                ref={(view) => {
+                  captureViews.current[index] = view;
+                }}
+                receipt={receipt}
+                dot={1 / PixelRatio.get()}
+                copy={copy}
+              />
+            ))}
           </View>
         </>
       )}
@@ -362,6 +378,7 @@ const styles = StyleSheet.create({
   printBtnBusy: { opacity: 0.7 },
   printBtnText: { color: '#fff', fontWeight: '700', fontSize: 16 },
   offscreen: { position: 'absolute', top: 0, left: -10000 },
+  copiesNote: { textAlign: 'center', fontSize: 14, color: '#475467' },
   pickerHint: { fontSize: 13, color: '#667085', marginBottom: 8 },
   pickerList: { maxHeight: 280 },
   pickerRow: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e4e7ec' },

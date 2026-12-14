@@ -35,6 +35,8 @@ export interface InvoiceTemplate {
   show_due_date: boolean;
   show_amount_due: boolean;
   show_notes: boolean;
+  show_signature: boolean;
+  print_merchant_copy: boolean;
   printable_dots: number;
 }
 
@@ -92,6 +94,9 @@ const LABELS = {
   paid: { en: "Paid", ar: "المدفوع" },
   due: { en: "Due", ar: "المتبقي" },
   notes: { en: "Notes", ar: "ملاحظات" },
+  signature: { en: "Signature", ar: "التوقيع" },
+  original: { en: "Original", ar: "النسخة الأصلية" },
+  merchant: { en: "Merchant copy", ar: "نسخة التاجر" },
 } as const;
 
 export type ReceiptLabel = keyof typeof LABELS;
@@ -102,6 +107,17 @@ const UNITS: Record<string, { en: string; ar: string }> = {
   liters: { en: "L", ar: "لتر" },
   meters: { en: "m", ar: "متر" },
 };
+
+/** Which copy a printout is, when the template prints more than one. */
+export type ReceiptCopy = "original" | "merchant";
+
+/**
+ * The copies one print run produces, in order: the customer's original then the
+ * merchant's copy, or a single unlabelled invoice.
+ */
+export function receiptCopies(template: Pick<InvoiceTemplate, "print_merchant_copy">): (ReceiptCopy | null)[] {
+  return template.print_merchant_copy ? ["original", "merchant"] : [null];
+}
 
 /** "Total", "المجموع", or for a bilingual invoice "المجموع / Total". */
 export function receiptLabel(key: ReceiptLabel, language: InvoiceLanguage): string {
