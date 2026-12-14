@@ -13,6 +13,15 @@ on:
   # indefinitely.
   workflow_dispatch:
 
+# One prod deploy at a time. Two merges in quick succession otherwise deploy in
+# parallel, and their migrate steps collide on the droplet (both start the same
+# compose containers; one fails with a container-name conflict). A new run waits
+# for the one in progress. If yet another arrives while one is waiting, GitHub
+# drops the waiting run: the newest commit contains it, so nothing goes undeployed.
+concurrency:
+  group: prod-deploy
+  cancel-in-progress: false
+
 permissions:
   contents: read
   packages: write
