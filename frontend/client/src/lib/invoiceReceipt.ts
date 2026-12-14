@@ -4,8 +4,11 @@
  *
  * The printed language is the TEMPLATE's, not the signed-in user's: an Arabic
  * invoice prints in Arabic even when an English-speaking admin previews it. So
- * these labels live here, apart from the UI translations. Anything else that
- * draws a printed invoice must word and format it the same way.
+ * these labels live here, apart from the UI translations.
+ *
+ * The Expo app prints with this same module (expo_app/utils/invoiceReceipt.ts),
+ * so it must stay free of web-only imports, and a change here reaches drivers'
+ * phones only with the next app store build.
  */
 
 export type PaperWidth = 58 | 80;
