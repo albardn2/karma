@@ -27,10 +27,13 @@ import {
   type InvoiceTemplate,
   type InvoiceTemplateFields,
   type PaperWidth,
+  emptyTestInvoice,
   PRINTABLE_DOTS,
-  sampleReceipt,
+  type TestInvoice,
+  testReceipt,
 } from "@/lib/invoiceReceipt";
 import { InvoiceReceiptPreview } from "./InvoiceReceiptPreview";
+import { TestInvoiceForm } from "./TestInvoiceForm";
 
 export const TEMPLATES_QUERY_KEY = ["/invoice-template/"];
 
@@ -102,6 +105,7 @@ export function InvoiceTemplateDialog({ open, onOpenChange, template, companyNam
   const { t } = useLanguage();
   const { toast } = useToast();
   const [fields, setFields] = useState<InvoiceTemplateFields>(() => fieldsOf(template, companyName));
+  const [testInvoice, setTestInvoice] = useState<TestInvoice>(emptyTestInvoice);
 
   useEffect(() => {
     if (open) setFields(fieldsOf(template, companyName));
@@ -124,11 +128,14 @@ export function InvoiceTemplateDialog({ open, onOpenChange, template, companyNam
       toast({ title: t("common.error"), description: error.message, variant: "destructive" }),
   });
 
-  const preview = sampleReceipt({
-    ...fields,
-    uuid: template?.uuid ?? null,
-    printable_dots: PRINTABLE_DOTS[fields.paper_width_mm],
-  });
+  const preview = testReceipt(
+    {
+      ...fields,
+      uuid: template?.uuid ?? null,
+      printable_dots: PRINTABLE_DOTS[fields.paper_width_mm],
+    },
+    testInvoice,
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -233,6 +240,7 @@ export function InvoiceTemplateDialog({ open, onOpenChange, template, companyNam
             <div className="overflow-x-auto rounded-md bg-gray-100 p-4 flex justify-center">
               <InvoiceReceiptPreview receipt={preview} />
             </div>
+            <TestInvoiceForm invoice={testInvoice} onChange={setTestInvoice} template={fields} />
           </div>
         </div>
 

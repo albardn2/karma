@@ -151,24 +151,81 @@ export function receiptDate(iso: string): string {
   return iso.slice(0, 10);
 }
 
-/** An invoice to preview a template with before any real one is chosen. */
-export function sampleReceipt(template: InvoiceTemplate): InvoiceReceipt {
-  const lines: InvoiceReceiptLine[] = [
-    { material_name: "سكر 1 كغ", quantity: 10, unit: "pcs", price_per_unit: 2.5, total_price: 25 },
-    { material_name: "Rice 5kg", quantity: 4, unit: "pcs", price_per_unit: 8, total_price: 32 },
-  ];
+export const RECEIPT_UNITS = Object.keys(UNITS);
+export const RECEIPT_CURRENCIES = ["USD", "SYP"] as const;
+export type ReceiptCurrency = (typeof RECEIPT_CURRENCIES)[number];
+
+/** One line of a test invoice, as typed into the form: numbers stay text until previewed. */
+export interface TestInvoiceLine {
+  material_name: string;
+  quantity: string;
+  unit: string;
+  price_per_unit: string;
+}
+
+/** An invoice typed in by hand to try a template on before printing real ones. */
+export interface TestInvoice {
+  currency: ReceiptCurrency;
+  customer_name: string;
+  due_date: string;
+  notes: string;
+  amount_paid: string;
+  lines: TestInvoiceLine[];
+}
+
+export function emptyTestInvoiceLine(): TestInvoiceLine {
+  return { material_name: "", quantity: "", unit: "pcs", price_per_unit: "" };
+}
+
+export function emptyTestInvoice(): TestInvoice {
+  return {
+    currency: "USD",
+    customer_name: "",
+    due_date: "",
+    notes: "",
+    amount_paid: "",
+    lines: [emptyTestInvoiceLine()],
+  };
+}
+
+function amount(text: string): number {
+  const value = Number(text);
+  return Number.isFinite(value) ? value : 0;
+}
+
+function isBlankLine(line: TestInvoiceLine): boolean {
+  return !line.material_name.trim() && !line.quantity.trim() && !line.price_per_unit.trim();
+}
+
+/** The test invoice as the printer would get it, with the template's switches applied. */
+export function testReceipt(template: InvoiceTemplate, invoice: TestInvoice): InvoiceReceipt {
+  const lines: InvoiceReceiptLine[] = invoice.lines
+    .filter((line) => !isBlankLine(line))
+    .map((line) => {
+      const quantity = amount(line.quantity);
+      const price = amount(line.price_per_unit);
+      return {
+        material_name: line.material_name.trim(),
+        quantity,
+        unit: line.unit,
+        price_per_unit: price,
+        total_price: quantity * price,
+      };
+    });
   const total = lines.reduce((sum, line) => sum + line.total_price, 0);
-  const paid = 20;
+  const paid = amount(invoice.amount_paid);
+  const optional = (shown: boolean, text: string) => (shown && text.trim() ? text.trim() : null);
   return {
     template,
     language: template.language,
-    invoice_uuid: "sample",
-    invoice_number: 1042,
-    created_at: "2026-12-14T09:30:00Z",
-    currency: "USD",
-    customer_name: template.show_customer ? "مركز ظبيان" : null,
-    due_date: template.show_due_date ? "2026-12-28" : null,
-    notes: template.show_notes ? "Deliver before noon" : null,
+    invoice_uuid: "test",
+    invoice_number: 1,
+    // today on the local calendar: yyyy-mm-dd, the only part a receipt prints
+    created_at: new Date().toLocaleDateString("en-CA"),
+    currency: invoice.currency,
+    customer_name: optional(template.show_customer, invoice.customer_name),
+    due_date: optional(template.show_due_date, invoice.due_date),
+    notes: optional(template.show_notes, invoice.notes),
     lines,
     total_amount: total,
     total_adjusted_amount: total,
