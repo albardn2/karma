@@ -395,6 +395,16 @@ export default function OrderActionsScreen() {
             <View style={styles.totalLine}><ThemedText style={styles.totalKeyBold}>{t('order.due')}</ThemedText><ThemedText style={styles.totalKeyBold} testID="text-amount-due">{round2(amountDue)} {te(currency)}</ThemedText></View>
           </View>
 
+          {invoice && (
+            <TouchableOpacity
+              style={styles.printBtn}
+              onPress={() => router.push({ pathname: '/print-invoice/[uuid]', params: { uuid: invoice.uuid } })}
+              testID="button-print-invoice"
+            >
+              <ThemedText style={styles.printBtnText}>{t('order.printInvoice')}</ThemedText>
+            </TouchableOpacity>
+          )}
+
           {/* actions */}
           {(canFulfill || canPay) ? (
             <View style={styles.actions}>
@@ -590,6 +600,8 @@ const styles = StyleSheet.create({
   savedBanner: { backgroundColor: '#D1FAE5', borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginBottom: 14 },
   savedBannerText: { color: '#047857', fontSize: 15, fontWeight: '700' },
   totals: { marginBottom: 16 },
+  printBtn: { borderWidth: 1, borderColor: '#5469D4', borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginBottom: 16 },
+  printBtnText: { color: '#5469D4', fontWeight: '600', fontSize: 15 },
   totalLine: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 },
   totalKey: { opacity: 0.6 },
   totalKeyBold: { fontWeight: '700' },

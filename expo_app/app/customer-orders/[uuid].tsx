@@ -341,6 +341,18 @@ export default function CustomerOrderDetailScreen() {
                             {t('customerOrders.overdue')}
                           </ThemedText>
                         )}
+                        <TouchableOpacity
+                          style={styles.printLink}
+                          onPress={() =>
+                            router.push({ pathname: '/print-invoice/[uuid]', params: { uuid: inv.uuid } })
+                          }
+                          hitSlop={8}
+                          testID={`print-invoice-${inv.uuid}`}
+                        >
+                          <ThemedText style={styles.printLinkText}>
+                            {t('customerOrders.printInvoice')}
+                          </ThemedText>
+                        </TouchableOpacity>
                       </View>
                       <ThemedText style={styles.invoiceMeta}>
                         {t('customerOrders.paidAmount')} {money(inv.net_amount_paid, inv.currency)}
@@ -611,6 +623,8 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(0,0,0,0.07)',
   },
   invoiceTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  printLink: { marginStart: 'auto' },
+  printLinkText: { color: '#5469D4', fontWeight: '600', fontSize: 14 },
   invoiceAmount: { flex: 1, fontSize: 14, fontWeight: '700', color: '#1f2937' },
   invoiceMeta: { fontSize: 12, opacity: 0.6, marginTop: 2 },
   // wraps, so the edit buttons drop to their own line and the material's name
