@@ -41,6 +41,7 @@ class InvoiceUpdate(BaseModel):
 class InvoiceRead(InvoiceBase):
     model_config = ConfigDict(from_attributes=True,extra="forbid")
     uuid: str
+    invoice_number: int
     status: InvoiceStatus
     created_at: UtcDateTime
     total_amount: float

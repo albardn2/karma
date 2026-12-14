@@ -119,7 +119,7 @@ RESOURCES = [
     "attendance", "credit_note_item", "customer", "customer_order", "customer_order_item",
     "dashboard", "debit_note_item", "employee", "exchange_rate", "expense",
     "financial_account", "fixed_asset", "inventory", "inventory_event",
-    "invoice", "invoice_item", "location", "material", "payment", "payout",
+    "invoice", "invoice_item", "invoice_template", "location", "material", "payment", "payout",
     "pricing", "process", "process_template", "purchase_order", "routing_strategy",
     "purchase_order_item", "quality_control", "service_area", "task",
     "task_execution", "transaction", "trip", "trip_stop", "vehicle",
