@@ -1,53 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MapContainer, TileLayer, useMap } from "react-leaflet";
 import { useQuery } from "@tanstack/react-query";
-import L from "leaflet";
+import { L } from "@/components/map/leafletDraw";
 import "leaflet/dist/leaflet.css";
 import { Users, Shapes, Loader2 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useLanguage } from "@/contexts/LanguageContext";
-
-// Track if leaflet-draw is already loaded globally
-let isLeafletDrawLoaded = false;
-
-// Use script loading approach for leaflet-draw
-const loadLeafletDraw = () => {
-  return new Promise<void>((resolve) => {
-    if (isLeafletDrawLoaded && (window as any).L && (window as any).L.Control && (window as any).L.Control.Draw) {
-      resolve();
-      return;
-    }
-
-    if ((window as any).L && (window as any).L.Control && (window as any).L.Control.Draw) {
-      isLeafletDrawLoaded = true;
-      resolve();
-      return;
-    }
-
-    // Load CSS only once
-    if (!document.querySelector('link[href*="leaflet.draw.css"]')) {
-      const css = document.createElement('link');
-      css.rel = 'stylesheet';
-      css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css';
-      document.head.appendChild(css);
-    }
-
-    // Load JS only once
-    if (!document.querySelector('script[src*="leaflet.draw"]')) {
-      const script = document.createElement('script');
-      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js';
-      script.onload = () => {
-        isLeafletDrawLoaded = true;
-        resolve();
-      };
-      document.head.appendChild(script);
-    } else {
-      // Script already loaded
-      isLeafletDrawLoaded = true;
-      resolve();
-    }
-  });
-};
 
 // Fix for default markers
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -399,13 +357,11 @@ function DrawControl({ onGeometryChange, initialGeometry }: ServiceAreaDrawMapPr
   const initializedRef = useRef<boolean>(false);
 
   useEffect(() => {
-    const initializeDrawControl = async () => {
+    const initializeDrawControl = () => {
       // Prevent double initialization
       if (initializedRef.current) return;
       initializedRef.current = true;
 
-      await loadLeafletDraw();
-      
       const drawnItems = drawnItemsRef.current;
       map.addLayer(drawnItems);
 
@@ -414,9 +370,7 @@ function DrawControl({ onGeometryChange, initialGeometry }: ServiceAreaDrawMapPr
         map.removeControl(drawControlRef.current);
       }
 
-      // Create draw control using window.L to avoid type issues
-      const L_global = (window as any).L;
-      const drawControl = new L_global.Control.Draw({
+      const drawControl = new L.Control.Draw({
         edit: {
           featureGroup: drawnItems,
           edit: {},
