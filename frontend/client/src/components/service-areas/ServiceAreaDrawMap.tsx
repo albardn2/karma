@@ -6,7 +6,11 @@ import { Users, Shapes } from "lucide-react";
 import { L } from "@/components/map/leafletDraw";
 import { CustomerPinLayer, CUSTOMER_PIN_COLOR } from "@/components/map/CustomerPinLayer";
 import { QueriedCustomerLayer } from "@/components/map/QueriedCustomerLayer";
-import { ServiceAreaLayer, SERVICE_AREA_LAYER_COLOR } from "@/components/map/ServiceAreaLayer";
+import {
+  ServiceAreaLayer,
+  SERVICE_AREA_LAYER_COLOR,
+  useAreaCountLabels,
+} from "@/components/map/ServiceAreaLayer";
 import {
   MapLayerNotice,
   MapLayerToggle,
@@ -267,6 +271,7 @@ export function ServiceAreaDrawMap({
   const [pinStatus, setPinStatus] = useState<MapLayerStatus>(NO_STATUS);
   const [areaStatus, setAreaStatus] = useState<MapLayerStatus>(NO_STATUS);
   const query = useMapCustomerQuery();
+  const areaCountLabels = useAreaCountLabels();
 
   const queryActive = !!query.expression;
   const matches = query.result.data?.customers ?? null;
@@ -330,6 +335,7 @@ export function ServiceAreaDrawMap({
               interactive={!drawing}
               excludeUuid={excludeServiceAreaUuid}
               onStatus={setAreaStatus}
+              customerCount={{ query: query.expression, labels: areaCountLabels }}
             />
             <CustomerPinLayer
               map={map}

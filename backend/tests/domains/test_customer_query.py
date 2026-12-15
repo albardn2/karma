@@ -9,9 +9,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from app.domains.customer.query import run_customer_query
-from app.dto.customer_query import CustomerQuery
-from app.entrypoint.routes.common.errors import BadRequestError
+from app.domains.customer.query import count_customers_in_service_area, run_customer_query
+from app.dto.customer_query import CustomerQuery, ServiceAreaCustomerCount
+from app.entrypoint.routes.common.errors import BadRequestError, NotFoundError
 
 
 def _customer(uuid, company="Shop", name="Person", category="cafe", tags=(), coordinates="POINT"):
@@ -256,3 +256,40 @@ def test_typed_tag_value_converges_like_the_strategy_builder():
 
     row = CustomerQuery(rows=[{"field": "tags", "op": "EQUAL", "value": " VIP "}]).rows[0]
     assert row.value == canonical_tag_value("VIP")
+
+
+AREA = SimpleNamespace(uuid="a1", name="Malki", geometry="geom-a")
+VIP_ROW = {"field": "tags", "op": "EQUAL", "value": "vip"}
+
+
+def _area_count(uow, rows=None):
+    # the body as the client sends it: the query arrives as JSON, not a model
+    request = ServiceAreaCustomerCount(
+        service_area_uuid="a1",
+        query={"rows": rows} if rows else None,
+    )
+    return count_customers_in_service_area(uow, request)
+
+
+def test_area_count_without_a_query_is_every_customer_inside():
+    uow = _uow(POOL, areas={"a1": AREA}, area_members={"geom-a": ["c2", "c3"]})
+    assert _area_count(uow) == 2, "both customers inside Malki should count"
+
+
+def test_area_count_with_a_query_counts_only_matches_inside():
+    # c1 and c3 are vip, but only c3 is inside Malki
+    uow = _uow(POOL, areas={"a1": AREA}, area_members={"geom-a": ["c2", "c3"]})
+    assert _area_count(uow, [VIP_ROW]) == 1, "only the vip customer inside Malki should count"
+
+
+def test_area_count_for_an_unknown_area_is_not_found():
+    with pytest.raises(NotFoundError):
+        _area_count(_uow(POOL), [VIP_ROW])
+
+
+def test_the_area_count_endpoint_checks_as_a_read_not_a_create():
+    """Like the query itself, the count only reads, so read-only roles must
+    reach it through the read-shaped POST set."""
+    from app.entrypoint.routes.common.permissions import READ_SHAPED_POST_ENDPOINTS
+
+    assert "customer.count_query_in_service_area" in READ_SHAPED_POST_ENDPOINTS

@@ -8,7 +8,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import "leaflet/dist/leaflet.css";
 import { MapLayerNotice, MapLayerToggle, MapLayerToggleColumn, type MapLayerStatus } from "./MapLayerToggle";
 import { MapRef } from "./MapRef";
-import { ServiceAreaLayer, SERVICE_AREA_LAYER_COLOR } from "./ServiceAreaLayer";
+import { ServiceAreaLayer, SERVICE_AREA_LAYER_COLOR, useAreaCountLabels } from "./ServiceAreaLayer";
+import type { QueryNodePayload } from "@/components/customers/CustomerQueryToolbar";
 
 // Fix for default markers in react-leaflet
 import L from "leaflet";
@@ -47,6 +48,8 @@ interface CustomerMapProps {
    *  toolbar's matches can sit anywhere, and a match the viewport hides would
    *  read as "no results" */
   fitToCustomers?: boolean;
+  /** The applied customer query, which a clicked service area counts against. */
+  customerQuery?: QueryNodePayload | null;
 }
 
 function FitToCustomers({ customers, enabled }: { customers: Customer[]; enabled: boolean }) {
@@ -144,8 +147,9 @@ function CustomerMarkers({ customers }: { customers: Customer[] }) {
   );
 }
 
-export function CustomerMap({ customers, onBoundsChange, center = [33.5138, 36.2765], zoom = 10, fitToCustomers = false }: CustomerMapProps) {
+export function CustomerMap({ customers, onBoundsChange, center = [33.5138, 36.2765], zoom = 10, fitToCustomers = false, customerQuery = null }: CustomerMapProps) {
   const { t } = useLanguage();
+  const areaCountLabels = useAreaCountLabels();
   const mapRef = useRef<LeafletMap>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const [map, setMap] = useState<LeafletMap | null>(null);
@@ -201,7 +205,12 @@ export function CustomerMap({ customers, onBoundsChange, center = [33.5138, 36.2
       </MapContainer>
 
       {map && (
-        <ServiceAreaLayer map={map} enabled={showAreas} onStatus={setAreaStatus} />
+        <ServiceAreaLayer
+          map={map}
+          enabled={showAreas}
+          onStatus={setAreaStatus}
+          customerCount={{ query: customerQuery, labels: areaCountLabels }}
+        />
       )}
 
       <MapLayerToggleColumn>

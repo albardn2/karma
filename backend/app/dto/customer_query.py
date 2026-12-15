@@ -249,3 +249,16 @@ def _lower_rows(rows: List[QueryRow]) -> QueryGroup:
             op=QueryConnector.AND, children=[only]
         )
     return QueryGroup(op=QueryConnector.OR, children=[conjunction(g) for g in groups])
+
+
+class ServiceAreaCustomerCount(BaseModel):
+    """How many customers one service area holds, optionally only those a
+    customer query matches. The query is a separate, already-validated
+    CustomerQuery rather than an extra area row folded into its expression:
+    folding would add a level and a leaf, so a query already at the depth or
+    leaf limit could no longer be counted."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    service_area_uuid: str
+    query: Optional[CustomerQuery] = None
