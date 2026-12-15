@@ -141,80 +141,76 @@ export default function ServiceAreaCreate() {
         </div>
 
         <Form {...form}>
-          <form
-            id={FORM_ID}
-            onSubmit={form.handleSubmit(onSubmit)}
-            className="grid grid-cols-1 lg:grid-cols-[minmax(280px,340px)_1fr] gap-6 items-start"
-          >
-            <Card className="lg:sticky lg:top-6">
-              <CardContent className="p-5 space-y-5">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('common.name')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder={t('serviceAreas.enterName')}
-                          data-testid="service-area-name"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+          {/* The map sits outside the <form>: its customer query toolbar has
+              buttons and inputs of its own, which must not submit this form. */}
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(280px,340px)_1fr] gap-6 items-start">
+            <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)} className="lg:sticky lg:top-6">
+              <Card>
+                <CardContent className="p-5 space-y-5">
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('common.name')}</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder={t('serviceAreas.enterName')}
+                            data-testid="service-area-name"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <FormField
-                  control={form.control}
-                  name="description"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('serviceAreas.descriptionOptional')}</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          placeholder={t('serviceAreas.enterDescription')}
-                          className="resize-none"
-                          rows={3}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                  <FormField
+                    control={form.control}
+                    name="description"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('serviceAreas.descriptionOptional')}</FormLabel>
+                        <FormControl>
+                          <Textarea
+                            placeholder={t('serviceAreas.enterDescription')}
+                            className="resize-none"
+                            rows={3}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <div>
-                  <FormLabel>{t('serviceAreas.geometry')}</FormLabel>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {t('serviceAreas.drawPolygonHint')}
-                  </p>
-                  {geometry ? (
-                    <div
-                      dir="ltr"
-                      className="mt-2 max-h-32 overflow-y-auto rounded bg-gray-50 dark:bg-gray-800 p-2 text-xs font-mono break-all"
-                    >
-                      {geometry}
-                    </div>
-                  ) : (
-                    <p className="mt-2 rounded border border-dashed p-2 text-xs text-muted-foreground">
-                      {t('serviceAreas.noPolygonYet')}
+                  <div>
+                    <FormLabel>{t('serviceAreas.geometry')}</FormLabel>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {t('serviceAreas.drawPolygonHint')}
                     </p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
+                    {geometry ? (
+                      <div
+                        dir="ltr"
+                        className="mt-2 max-h-32 overflow-y-auto rounded bg-gray-50 dark:bg-gray-800 p-2 text-xs font-mono break-all"
+                      >
+                        {geometry}
+                      </div>
+                    ) : (
+                      <p className="mt-2 rounded border border-dashed p-2 text-xs text-muted-foreground">
+                        {t('serviceAreas.noPolygonYet')}
+                      </p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </form>
 
-            {/* The point of the page: the map gets the viewport. min-height keeps
-                it usable on a short window, where vh alone would collapse it. */}
-            <div
-              dir="ltr"
-              className="h-[calc(100vh-14rem)] min-h-[460px] border rounded-lg overflow-hidden"
-            >
+            {/* The point of the page: the map gets the viewport. */}
+            <div className="min-w-0">
               <ServiceAreaDrawMap onGeometryChange={handleGeometryChange} initialGeometry="" />
             </div>
-          </form>
+          </div>
         </Form>
       </div>
     </AppLayout>

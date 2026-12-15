@@ -4,6 +4,7 @@ import L from "leaflet";
 import { apiRequest } from "@/lib/queryClient";
 import { quantizeViewport, viewportToWKT } from "@/lib/geo";
 import { setPaneInert } from "./inertPane";
+import type { MapLayerStatus } from "./MapLayerToggle";
 
 export const CUSTOMER_PIN_COLOR = "#059669"; // emerald
 
@@ -15,12 +16,8 @@ interface CustomerCluster {
   company_name?: string | null;
 }
 
-export interface CustomerPinStatus {
-  /** customers in view — a FLOOR, see the note on total_count below */
-  count: number | null;
-  loading: boolean;
-  failed: boolean;
-}
+/** count is the customers in view — a FLOOR, see the note on total_count below */
+export type CustomerPinStatus = MapLayerStatus;
 
 interface CustomerPinLayerProps {
   map: L.Map;

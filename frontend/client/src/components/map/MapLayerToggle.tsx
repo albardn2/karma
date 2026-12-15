@@ -1,6 +1,14 @@
 import { ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 
+/** What a map layer reports back to its toggle button. */
+export interface MapLayerStatus {
+  /** null until the data is here, so a "(0)" never stands in for "not loaded yet" */
+  count: number | null;
+  loading: boolean;
+  failed: boolean;
+}
+
 /**
  * The column that map layer toggles live in.
  *

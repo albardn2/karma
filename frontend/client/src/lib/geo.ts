@@ -102,3 +102,14 @@ export function viewportToWKT(b: L.LatLngBounds): string {
 export function quantizeViewport(wkt: string, decimals = 4): string {
   return wkt.replace(/-?\d+\.\d+/g, (n) => Number(n).toFixed(decimals));
 }
+
+/**
+ * A customer's `coordinates` text ("lat,lng") -> [lat, lng], or null when it is
+ * missing or unreadable.
+ */
+export function parseCustomerCoordinates(coordinates?: string | null): [number, number] | null {
+  if (!coordinates) return null;
+  const parts = coordinates.replace(/[^\d.,-]/g, "").split(",").map((s) => parseFloat(s));
+  if (parts.length < 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return null;
+  return [parts[0], parts[1]];
+}

@@ -13,6 +13,7 @@ import {
   MapLayerToggleColumn,
 } from "@/components/map/MapLayerToggle";
 import { setPaneInert } from "@/components/map/inertPane";
+import { MapRef } from "@/components/map/MapRef";
 import { parsePolygonRing, parsePolygonWKT, polygonToWKT, viewportToWKT } from "@/lib/geo";
 import { Button } from "@/components/ui/button";
 import {
@@ -113,15 +114,6 @@ function BoundsWatcher({
   }
 
   useEffect(() => () => clearTimeout(timer.current), []);
-  return null;
-}
-
-/** Hands the Leaflet map instance up to the parent. */
-function MapRef({ onMap }: { onMap: (m: L.Map) => void }) {
-  const map = useMap();
-  useEffect(() => {
-    onMap(map);
-  }, [map, onMap]);
   return null;
 }
 
