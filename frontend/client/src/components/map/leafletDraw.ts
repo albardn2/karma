@@ -25,6 +25,20 @@ import "leaflet-draw";
 import "leaflet-draw/dist/leaflet.draw.css";
 
 /**
+ * leaflet-draw 1.0.4 (its latest release) assigns an undeclared `type` inside
+ * L.GeometryUtil.readableArea, which throws in strict mode. The polygon tool
+ * calls it for the area tooltip from the third vertex on, so the throw ends the
+ * click handler and no further vertex can be placed. Every caller here draws in
+ * metric, so the replacement ignores the unit arguments.
+ */
+function readableArea(squareMeters: number): string {
+  if (squareMeters >= 1_000_000) return `${(squareMeters / 1_000_000).toFixed(2)} km²`;
+  if (squareMeters >= 10_000) return `${(squareMeters / 10_000).toFixed(2)} ha`;
+  return `${Math.round(squareMeters)} m²`;
+}
+L.GeometryUtil.readableArea = readableArea;
+
+/**
  * A polygon with leaflet-draw's edit handler attached.
  *
  * `L.Polygon` has no `editing` in the base types; @types/leaflet-draw declares
