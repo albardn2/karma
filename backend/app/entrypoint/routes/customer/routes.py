@@ -368,6 +368,26 @@ def query_customers():
     return jsonify(result), 200
 
 
+@customer_blueprint.route('/query/area-count', methods=['POST'])
+@jwt_required()
+@scopes_required(PermissionScope.ADMIN.value,
+                 PermissionScope.SUPER_ADMIN.value,
+                 PermissionScope.SALES.value,
+                 PermissionScope.DRIVER.value,
+                 PermissionScope.ACCOUNTANT.value)
+def count_query_in_service_area():
+    """How many customers one service area holds, or only those matching the
+    customer query in the body. What a map shows when an area is clicked; a
+    count, so it never serialises the customers themselves."""
+    from app.domains.customer.query import count_customers_in_service_area
+    from app.dto.customer_query import ServiceAreaCustomerCount
+
+    count_request = ServiceAreaCustomerCount(**(request.get_json(silent=True) or {}))
+    with SqlAlchemyUnitOfWork() as uow:
+        count = count_customers_in_service_area(uow=uow, request=count_request)
+    return jsonify({"count": count}), 200
+
+
 @customer_blueprint.route('/tags', methods=['GET'])
 @jwt_required()
 @scopes_required(PermissionScope.ADMIN.value,

@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
 import { LatLngBounds, Map as LeafletMap } from "leaflet";
+import { Shapes } from "lucide-react";
 import { Customer } from "@/lib/types";
+import { parseCustomerCoordinates } from "@/lib/geo";
+import { useLanguage } from "@/contexts/LanguageContext";
 import "leaflet/dist/leaflet.css";
+import { MapLayerNotice, MapLayerToggle, MapLayerToggleColumn, type MapLayerStatus } from "./MapLayerToggle";
+import { MapRef } from "./MapRef";
+import { ServiceAreaLayer, SERVICE_AREA_LAYER_COLOR, useAreaCountLabels } from "./ServiceAreaLayer";
+import type { QueryNodePayload } from "@/components/customers/CustomerQueryToolbar";
 
 // Fix for default markers in react-leaflet
 import L from "leaflet";
@@ -41,6 +48,8 @@ interface CustomerMapProps {
    *  toolbar's matches can sit anywhere, and a match the viewport hides would
    *  read as "no results" */
   fitToCustomers?: boolean;
+  /** The applied customer query, which a clicked service area counts against. */
+  customerQuery?: QueryNodePayload | null;
 }
 
 function FitToCustomers({ customers, enabled }: { customers: Customer[]; enabled: boolean }) {
@@ -54,7 +63,7 @@ function FitToCustomers({ customers, enabled }: { customers: Customer[]; enabled
   useEffect(() => {
     if (!enabled) return;
     const points = customers
-      .map((c) => parseCoordinates(c.coordinates))
+      .map((c) => parseCustomerCoordinates(c.coordinates))
       .filter((p): p is [number, number] => p !== null);
     if (points.length === 0) return;
     map.fitBounds(new LatLngBounds(points), { padding: [40, 40], maxZoom: 16 });
@@ -103,32 +112,11 @@ function boundsToWKT(bounds: LatLngBounds): string {
   return `POLYGON((${sw.lng} ${sw.lat}, ${nw.lng} ${nw.lat}, ${ne.lng} ${ne.lat}, ${se.lng} ${se.lat}, ${sw.lng} ${sw.lat}))`;
 }
 
-// Parse coordinates string to lat/lng
-function parseCoordinates(coordinates?: string): [number, number] | null {
-  if (!coordinates) return null;
-  
-  try {
-    // Handle different coordinate formats
-    const cleaned = coordinates.replace(/[^\d.,-]/g, '');
-    const parts = cleaned.split(',').map(s => parseFloat(s.trim()));
-    
-    if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-      // Assume format is "lat,lng"
-      return [parts[0], parts[1]];
-    }
-    
-    return null;
-  } catch (error) {
-    console.warn('Failed to parse coordinates:', coordinates);
-    return null;
-  }
-}
-
 // Separate markers component to prevent map re-rendering
 function CustomerMarkers({ customers }: { customers: Customer[] }) {
   const customersWithCoordinates = useMemo(() => {
     return customers.filter(customer => {
-      const coords = parseCoordinates(customer.coordinates);
+      const coords = parseCustomerCoordinates(customer.coordinates);
       return coords !== null;
     });
   }, [customers]);
@@ -136,7 +124,7 @@ function CustomerMarkers({ customers }: { customers: Customer[] }) {
   return (
     <>
       {customersWithCoordinates.map((customer) => {
-        const coords = parseCoordinates(customer.coordinates);
+        const coords = parseCustomerCoordinates(customer.coordinates);
         if (!coords) return null;
         
         return (
@@ -159,9 +147,18 @@ function CustomerMarkers({ customers }: { customers: Customer[] }) {
   );
 }
 
-export function CustomerMap({ customers, onBoundsChange, center = [33.5138, 36.2765], zoom = 10, fitToCustomers = false }: CustomerMapProps) {
+export function CustomerMap({ customers, onBoundsChange, center = [33.5138, 36.2765], zoom = 10, fitToCustomers = false, customerQuery = null }: CustomerMapProps) {
+  const { t } = useLanguage();
+  const areaCountLabels = useAreaCountLabels();
   const mapRef = useRef<LeafletMap>(null);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [map, setMap] = useState<LeafletMap | null>(null);
+  const [showAreas, setShowAreas] = useState(false);
+  const [areaStatus, setAreaStatus] = useState<MapLayerStatus>({
+    count: null,
+    loading: false,
+    failed: false,
+  });
   
   // Stable map configuration - these never change to prevent re-renders
   const mapConfig = useMemo(() => ({
@@ -186,7 +183,8 @@ export function CustomerMap({ customers, onBoundsChange, center = [33.5138, 36.2
   }, [isInitialized, onBoundsChange]);
 
   return (
-    <div className="h-full w-full" dir="ltr">
+    // z-0 contains the toggle column's z-[1000] so it never paints over the nav drawer
+    <div className="relative z-0 h-full w-full" dir="ltr">
       <MapContainer
         {...mapConfig}
         ref={mapRef}
@@ -203,7 +201,36 @@ export function CustomerMap({ customers, onBoundsChange, center = [33.5138, 36.2
         <MapEventHandler onBoundsChange={onBoundsChange} />
         <FitToCustomers customers={customers} enabled={fitToCustomers} />
         <CustomerMarkers customers={customers} />
+        <MapRef onMap={setMap} />
       </MapContainer>
+
+      {map && (
+        <ServiceAreaLayer
+          map={map}
+          enabled={showAreas}
+          onStatus={setAreaStatus}
+          customerCount={{ query: customerQuery, labels: areaCountLabels }}
+        />
+      )}
+
+      <MapLayerToggleColumn>
+        <MapLayerToggle
+          pressed={showAreas}
+          onToggle={() => setShowAreas((v) => !v)}
+          color={SERVICE_AREA_LAYER_COLOR}
+          icon={<Shapes className="h-3.5 w-3.5" />}
+          label={t("customers.toggleServiceAreas")}
+          title={t("customers.toggleServiceAreasHint")}
+          count={areaStatus.count}
+          testId="toggle-service-areas"
+        />
+        <MapLayerNotice
+          loading={areaStatus.loading}
+          failed={areaStatus.failed}
+          loadingLabel={t("common.loading")}
+          failedLabel={t("customers.serviceAreasLoadFailed")}
+        />
+      </MapLayerToggleColumn>
     </div>
   );
 }

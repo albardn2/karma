@@ -33,10 +33,11 @@ from app.dto.customer_query import (
     QueryConnector,
     QueryField,
     QueryRow,
+    ServiceAreaCustomerCount,
     iter_leaves,
 )
 from app.dto.routing_strategy import CategoryFilterOp, TagFilterOp
-from app.entrypoint.routes.common.errors import BadRequestError
+from app.entrypoint.routes.common.errors import BadRequestError, NotFoundError
 
 # the currencies a customer's debt can be denominated in — both are converted
 # into the row's chosen currency and summed
@@ -244,3 +245,18 @@ def run_customer_query(uow: SqlAlchemyUnitOfWork, query: CustomerQuery) -> List:
         (by_uuid[u] for u in result),
         key=lambda c: (_norm(c.company_name or ""), c.uuid),
     )
+
+
+def count_customers_in_service_area(
+    uow: SqlAlchemyUnitOfWork, request: ServiceAreaCustomerCount
+) -> int:
+    """Customers inside the area, by the same PostGIS containment a
+    service-area query row uses, narrowed to the query's matches when one is
+    given."""
+    area = uow.service_area_repository.find_one(uuid=request.service_area_uuid, is_deleted=False)
+    if area is None:
+        raise NotFoundError(f"Service area {request.service_area_uuid} not found")
+    inside = set(uow.customer_repository.fetch_uuids_within_geometry(area.geometry))
+    if request.query is None:
+        return len(inside)
+    return sum(1 for customer in run_customer_query(uow, request.query) if customer.uuid in inside)

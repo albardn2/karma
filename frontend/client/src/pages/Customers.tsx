@@ -478,6 +478,7 @@ export default function Customers() {
               center={[33.5138, 36.2765]}
               zoom={10}
               fitToCustomers={!!customerQuery}
+              customerQuery={customerQuery}
             />
           </div>
           </div>
