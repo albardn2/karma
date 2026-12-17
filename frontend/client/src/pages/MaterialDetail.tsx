@@ -142,7 +142,7 @@ export default function MaterialDetail() {
     onError: (error: any) => {
       toast({
         title: t('common.error'),
-        description: error.message || t('materials.deleteFailed'),
+        description: apiErrorMessage(error, t('materials.deleteFailed')),
         variant: "destructive",
       });
     },

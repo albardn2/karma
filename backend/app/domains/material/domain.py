@@ -9,16 +9,29 @@ from app.dto.material import (
 
 from app.entrypoint.routes.common.errors import NotFoundError
 
-from models.common import Material as MaterialModel
+from models.common import (
+    CustomerOrder as CustomerOrderModel,
+    CustomerOrderItem as CustomerOrderItemModel,
+    Inventory as InventoryModel,
+    Material as MaterialModel,
+    PurchaseOrder as PurchaseOrderModel,
+    PurchaseOrderItem as PurchaseOrderItemModel,
+    VehicleInventory as VehicleInventoryModel,
+)
 from app.entrypoint.routes.common.errors import BadRequestError
+
+# Quantities are floats summed from events, so "zero" allows rounding noise.
+STOCK_ZERO_TOLERANCE = 1e-6
 
 
 class MaterialDomain:
 
-    # Frozen once a material is in use, because existing rows would silently
-    # change meaning: quantities and costs already recorded are denominated in
-    # measure_unit, and type decides how the material is handled (a PO of a
-    # raw_material becomes stock; a product does not).
+    # Frozen while a material is in use (see in_use_reasons), because live rows
+    # would silently change meaning: open order lines and stock on hand are
+    # denominated in measure_unit, and type decides how the material is handled
+    # (a PO of a raw_material becomes stock; a product does not). Finished
+    # history does not freeze them: order, purchase and lot rows store their
+    # own copy of the unit.
     #
     # sku is deliberately NOT here. It is a label, not a unit of account: no
     # table stores a copy of it, and every report joins on material_uuid and
@@ -37,11 +50,16 @@ class MaterialDomain:
         if not m:
             raise NotFoundError('Material not found')
 
-        if not MaterialDomain.validate_no_relation_exists(uow,m):
-            raise BadRequestError('Material cannot be updated because it has relations')
+        reasons = MaterialDomain.in_use_reasons(uow, m)
+        if reasons:
+            raise BadRequestError('Material cannot be deleted while ' + '; '.join(reasons))
 
         m.is_deleted = True
         uow.material_repository.save(model=m, commit=False)
+        # a deleted material is no longer sold, so its prices leave the price list
+        for pricing in uow.pricing_repository.find_all(material_uuid=m.uuid, is_deleted=False):
+            pricing.is_deleted = True
+            uow.pricing_repository.save(model=pricing, commit=False)
         material_data = MaterialRead.from_orm(m)
         return material_data
 
@@ -82,11 +100,11 @@ class MaterialDomain:
             if field in MaterialDomain.SENSITIVE_UPDATE_FIELDS
             and data[field] != getattr(m, field)
         ]
-        if changed_sensitive and not MaterialDomain.validate_no_relation_exists(uow, m):
+        reasons = MaterialDomain.in_use_reasons(uow, m) if changed_sensitive else []
+        if reasons:
             raise BadRequestError(
-                f"Cannot change {', '.join(sorted(changed_sensitive))} on a material that is "
-                f"already in use (it has stock, pricing, orders or history). "
-                f"Its name and description can still be edited."
+                f"Cannot change {', '.join(sorted(changed_sensitive))} while "
+                f"{'; '.join(reasons)}. Its name, SKU and description can still be edited."
             )
 
         for field, val in data.items():
@@ -97,28 +115,68 @@ class MaterialDomain:
         return material_data
 
     @staticmethod
-    def validate_no_relation_exists(uow:SqlAlchemyUnitOfWork, m: MaterialModel)->bool:
-        """
-        Validate that no relation exists for the material.
-        """
-        # Check if there are any relations
-        """
-        if any     pricing = relationship("Pricing", back_populates="material", uselist=False)
-        customer_order_items = relationship("CustomerOrderItem", back_populates="material")
-        inventory = relationship("Inventory", back_populates="material")
-        purchase_order_items = relationship("PurchaseOrderItem", back_populates="material")
-        fixed_assets = relationship("FixedAsset", back_populates="material")
-        inventory_events = relationship("InventoryEvent", back_populates="material")
-        """
-        if (
-            uow.pricing_repository.find_first(material_uuid=m.uuid, is_deleted=False) or
-            uow.customer_order_item_repository.find_first(material_uuid=m.uuid, is_deleted=False) or
-            uow.inventory_repository.find_first(material_uuid=m.uuid, is_deleted=False) or
-            uow.purchase_order_item_repository.find_first(material_uuid=m.uuid, is_deleted=False) or
-            uow.fixed_asset_repository.find_first(material_uuid=m.uuid, is_deleted=False) or
-            uow.inventory_event_repository.find_first(material_uuid=m.uuid, is_deleted=False)
-        ):
-            return False
-        return True
+    def in_use_reasons(uow: SqlAlchemyUnitOfWork, m: MaterialModel) -> list[str]:
+        """Why the material's unit and type are frozen and it cannot be deleted;
+        empty when neither applies.
 
+        A material is in use while something live depends on it: a customer
+        order line on an order that is not deleted, stock in a warehouse lot or
+        on a van (negative stock counts: it is unresolved, not empty), or a
+        purchase line not yet received, which would bring stock back.
+        Received purchases, emptied lots and their events are finished history
+        and do not count.
+        """
+        reasons = []
 
+        order_lines = (
+            uow.session.query(CustomerOrderItemModel.uuid)
+            .join(CustomerOrderModel, CustomerOrderItemModel.customer_order_uuid == CustomerOrderModel.uuid)
+            .filter(
+                CustomerOrderItemModel.account_uuid == uow.account_uuid,
+                CustomerOrderItemModel.material_uuid == m.uuid,
+                CustomerOrderItemModel.is_deleted.is_(False),
+                CustomerOrderModel.is_deleted.is_(False),
+            )
+            .count()
+        )
+        if order_lines:
+            reasons.append(f'it is on {order_lines} customer order line(s)')
+
+        lots = MaterialDomain._non_zero_quantities(uow, InventoryModel, m.uuid)
+        if lots:
+            reasons.append(f'{len(lots)} warehouse lot(s) still hold {sum(lots):g} in total')
+
+        vans = MaterialDomain._non_zero_quantities(uow, VehicleInventoryModel, m.uuid)
+        if vans:
+            reasons.append(f'{len(vans)} vehicle(s) still carry {sum(vans):g} in total')
+
+        unreceived = (
+            uow.session.query(PurchaseOrderItemModel.uuid)
+            .join(PurchaseOrderModel, PurchaseOrderItemModel.purchase_order_uuid == PurchaseOrderModel.uuid)
+            .filter(
+                PurchaseOrderItemModel.account_uuid == uow.account_uuid,
+                PurchaseOrderItemModel.material_uuid == m.uuid,
+                PurchaseOrderItemModel.is_deleted.is_(False),
+                PurchaseOrderItemModel.is_fulfilled.is_(False),
+                PurchaseOrderModel.is_deleted.is_(False),
+            )
+            .count()
+        )
+        if unreceived:
+            reasons.append(f'{unreceived} purchase order line(s) are not received yet')
+
+        return reasons
+
+    @staticmethod
+    def _non_zero_quantities(uow: SqlAlchemyUnitOfWork, stock_model, material_uuid: str) -> list[float]:
+        """Current quantity of every live stock row of the material that is not zero."""
+        rows = (
+            uow.session.query(stock_model.current_quantity)
+            .filter(
+                stock_model.account_uuid == uow.account_uuid,
+                stock_model.material_uuid == material_uuid,
+                stock_model.is_deleted.is_(False),
+            )
+            .all()
+        )
+        return [qty for (qty,) in rows if abs(qty or 0) > STOCK_ZERO_TOLERANCE]

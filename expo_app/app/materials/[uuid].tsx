@@ -149,16 +149,12 @@ export default function MaterialDetailScreen() {
       else router.replace('/materials');
       return;
     }
-    // the server's 400 says the material "cannot be updated", which is the wrong verb
-    // for a delete — show this screen's own explanation instead
-    if (res.status === 400) {
-      Alert.alert(t('detail.delete'), t('materials.deleteBlocked'));
-    } else {
-      Alert.alert(
-        t('materials.deleteFailed'),
-        apiErrorText(res.error, t('form.tryAgain')),
-      );
-    }
+    // a 400 names what still holds the material (open order lines, stock left,
+    // purchases not received), which tells the user exactly what to clear
+    Alert.alert(
+      t('materials.deleteFailed'),
+      apiErrorText(res.error, t('form.tryAgain')),
+    );
   };
 
   return (

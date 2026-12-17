@@ -1615,7 +1615,6 @@ export const translations: Record<Lang, Record<string, string>> = {
 
   // materials parity (delete, stock chart, zero-out, add stock, sku search)
   'materials.deleteConfirm': 'Delete this material? This cannot be undone from the app.',
-  'materials.deleteBlocked': 'This material cannot be deleted while it still has stock lots, movement history, prices, or order lines — zeroing a lot out is not enough. Remove those first.',
   'materials.deleteFailed': 'Failed to delete material',
   'materials.stockOverTime': 'Stock over time',
   'materials.stockValue': 'Value',
@@ -3267,7 +3266,6 @@ export const translations: Record<Lang, Record<string, string>> = {
 
   // materials parity (delete, stock chart, zero-out, add stock, sku search)
   'materials.deleteConfirm': 'هل تريد حذف هذه المادة؟ لا يمكن التراجع عن هذا الإجراء من التطبيق.',
-  'materials.deleteBlocked': 'لا يمكن حذف هذه المادة طالما لديها دفعات مخزون أو سجل حركات أو أسعار أو بنود طلبات — تصفير الدفعة لا يكفي. احذف تلك أولاً.',
   'materials.deleteFailed': 'فشل حذف المادة',
   'materials.stockOverTime': 'المخزون عبر الزمن',
   'materials.stockValue': 'القيمة',
