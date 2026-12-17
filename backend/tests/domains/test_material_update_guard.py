@@ -1,8 +1,9 @@
-"""What may still be edited on a material that is already in use.
+"""What may still be edited on a material that is in use.
 
-Unit, sku and type are frozen once a material has stock, pricing, orders or
-history — changing them would silently restate what those records mean. Name
-and description stay editable forever.
+Unit and type are frozen while a material has open orders, stock or unreceived
+purchases (MaterialDomain.in_use_reasons, tested in test_material_in_use.py) —
+changing them would silently restate what those records mean. Name, sku and
+description stay editable forever.
 
 The distinction that matters is CHANGED versus MENTIONED. The web form posts
 the whole material on every save, so a guard keyed on "is this field present
@@ -71,18 +72,20 @@ class _Session:
 
 
 class _Uow:
-    """Every relation repository reports the same answer, which is enough:
-    the guard only asks 'is this material referenced anywhere'."""
-
     def __init__(self, material, in_use, sku_clash=None):
         self.material_repository = _Repo(material)
         self.session = _Session(sku_clash)
-        for name in (
-            "pricing_repository", "customer_order_item_repository",
-            "inventory_repository", "purchase_order_item_repository",
-            "fixed_asset_repository", "inventory_event_repository",
-        ):
-            setattr(self, name, _Repo(has_relation=in_use))
+        self.in_use = in_use
+
+
+@pytest.fixture(autouse=True)
+def _in_use_from_the_fake_uow(monkeypatch):
+    """These tests are about which edits the guard lets through; whether a
+    material is in use is decided by in_use_reasons, tested on its own."""
+    monkeypatch.setattr(
+        MaterialDomain, "in_use_reasons",
+        staticmethod(lambda uow, m: ["it is on 1 customer order line(s)"] if uow.in_use else []),
+    )
 
 
 def _update(material, in_use, sku_clash=None, **fields):
