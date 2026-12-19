@@ -257,9 +257,14 @@ def _batch(*names):
     return ServiceAreaBatchCreate(areas=[{"name": n, "geometry": SQUARE_WKT} for n in names])
 
 
-def _batch_uow(taken=()):
+def _batch_uow(taken=(), deleted=()):
+    """The repository is tenant-scoped, so whatever it returns is THIS
+    company's areas; another company's names never reach the check."""
     uow = MagicMock()
-    uow.session.query.return_value.filter.return_value.all.return_value = [(t,) for t in taken]
+    uow.service_area_repository._find_all_by_filters.return_value = (
+        [SimpleNamespace(name=n, is_deleted=False) for n in taken]
+        + [SimpleNamespace(name=n, is_deleted=True) for n in deleted]
+    )
     return uow
 
 
@@ -270,7 +275,7 @@ def test_batch_refuses_names_repeated_within_it():
 
 def test_batch_refuses_taken_names_before_writing_anything():
     uow = _batch_uow(taken=["A-2"])
-    with pytest.raises(BadRequestError, match="already taken: A-2"):
+    with pytest.raises(BadRequestError, match="already exists: A-2"):
         ServiceAreaDomain.create_service_areas(uow, _batch("A-1", "A-2"), "u1")
     uow.service_area_repository.save.assert_not_called()
 
@@ -280,16 +285,66 @@ def test_batch_refuses_blank_names():
         ServiceAreaDomain.create_service_areas(_batch_uow(), _batch("A-1", "  "), "u1")
 
 
-def test_batch_creates_every_area_stamped_with_the_creator():
-    from datetime import datetime
+def test_batch_says_when_a_name_belongs_to_a_deleted_area():
+    with pytest.raises(BadRequestError, match="deleted service area: A-1"):
+        ServiceAreaDomain.create_service_areas(_batch_uow(deleted=["A-1"]), _batch("A-1"), "u1")
 
+
+def test_batch_name_check_goes_through_the_tenant_scoped_repository():
     uow = _batch_uow()
+    _stub_flush(uow)
+    ServiceAreaDomain.create_service_areas(uow, _batch("A-1"), "u1")
+    uow.service_area_repository._find_all_by_filters.assert_called()
+    uow.session.query.assert_not_called()  # an unscoped query would see other companies
+
+
+def _stub_flush(uow):
+    from datetime import datetime
 
     def flush(model, commit):  # what the real save's flush fills in
         model.uuid, model.created_at, model.is_deleted = f"id-{model.name}", datetime(2026, 1, 1), False
     uow.service_area_repository.save.side_effect = flush
+
+
+def test_batch_creates_every_area_stamped_with_the_creator():
+    uow = _batch_uow()
+    _stub_flush(uow)
     created = ServiceAreaDomain.create_service_areas(uow, _batch(" A-1 ", "A-2"), "u1")
     saved = [call.kwargs["model"] for call in uow.service_area_repository.save.call_args_list]
     assert [m.name for m in saved] == ["A-1", "A-2"]
     assert all(m.created_by_uuid == "u1" for m in saved)
     assert len(created) == 2
+
+
+# --- single create / rename ---------------------------------------------------
+
+def test_single_create_names_the_clash_instead_of_a_generic_409():
+    from app.dto.service_area import ServiceAreaCreate
+    uow = _batch_uow(taken=["North"])
+    with pytest.raises(BadRequestError, match="already exists: North"):
+        ServiceAreaDomain.create_service_area(
+            uow, ServiceAreaCreate(name="North", geometry=SQUARE_WKT))
+    uow.service_area_repository.save.assert_not_called()
+
+
+def _area(uuid="sa1", name="North"):
+    return SimpleNamespace(uuid=uuid, name=name, description=None, geometry=SQUARE_WKT,
+                           is_deleted=False, created_by_uuid=None,
+                           created_at=__import__("datetime").datetime(2026, 1, 1))
+
+
+def test_rename_to_a_taken_name_is_refused():
+    from app.dto.service_area import ServiceAreaUpdate
+    uow = _batch_uow(taken=["South"])
+    uow.service_area_repository.find_one.return_value = _area()
+    with pytest.raises(BadRequestError, match="already exists: South"):
+        ServiceAreaDomain.update_service_area(uow, "sa1", ServiceAreaUpdate(name="South"))
+
+
+def test_saving_an_area_under_its_own_name_is_not_a_clash():
+    from app.dto.service_area import ServiceAreaUpdate
+    uow = _batch_uow()
+    uow.service_area_repository.find_one.return_value = _area()
+    ServiceAreaDomain.update_service_area(
+        uow, "sa1", ServiceAreaUpdate(name="North", description="edited"))
+    uow.service_area_repository._find_all_by_filters.assert_not_called()

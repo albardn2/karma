@@ -28,6 +28,7 @@ class ServiceAreaDomain:
 
     @staticmethod
     def create_service_area(uow: SqlAlchemyUnitOfWork, payload: ServiceAreaCreate) -> ServiceAreaRead:
+        ServiceAreaDomain._ensure_names_free(uow, [payload.name])
         data = payload.model_dump(exclude={"geometry"})
         geometry = WKTElement(payload.geometry, srid=4326)
         service_area = ServiceAreaModel(**data)
@@ -42,6 +43,8 @@ class ServiceAreaDomain:
             raise NotFoundError('service_area not found')
 
         updates = payload.model_dump(exclude_unset=True)
+        if 'name' in updates and updates['name'] != service_area.name:
+            ServiceAreaDomain._ensure_names_free(uow, [updates['name']], exclude_uuid=uuid)
         for field, val in updates.items():
             if field == 'geometry':
                 print(f"Updating geometry for service area {uuid} with value: {val}")
@@ -164,30 +167,40 @@ class ServiceAreaDomain:
     @staticmethod
     def create_service_areas(uow: SqlAlchemyUnitOfWork, payload: ServiceAreaBatchCreate,
                              created_by_uuid: str) -> List[ServiceAreaRead]:
-        """Create every reviewed area, or none.
-
-        Names are checked up front: `service_area.name` is unique across the
-        WHOLE table (every tenant, deleted rows included — the original
-        migration's constraint), so a clash would otherwise surface as an
-        IntegrityError 500 at commit, after some rows were already flushed.
-        """
+        """Create every reviewed area, or none. Names are checked up front, so
+        a clash is reported by name instead of failing the commit halfway."""
         names = [a.name.strip() for a in payload.areas]
         if any(not n for n in names):
             raise BadRequestError("Every area needs a name")
         repeated = sorted({n for n in names if names.count(n) > 1})
         if repeated:
             raise BadRequestError(f"Names used more than once: {', '.join(repeated)}")
-        # unscoped on purpose: the constraint is global. The message names only
-        # the clashing names, never whose they are.
-        taken = sorted(
-            name for (name,) in uow.session.query(ServiceAreaModel.name)
-            .filter(ServiceAreaModel.name.in_(names)).all()
-        )
-        if taken:
-            raise BadRequestError(f"These names are already taken: {', '.join(taken)}")
+        ServiceAreaDomain._ensure_names_free(uow, names)
 
         created = []
         for area, name in zip(payload.areas, names):
             created.append(ServiceAreaDomain.create_service_area(
                 uow, area.model_copy(update={"name": name, "created_by_uuid": created_by_uuid})))
         return created
+
+    @staticmethod
+    def _ensure_names_free(uow: SqlAlchemyUnitOfWork, names: List[str], exclude_uuid: str = None):
+        """Names are unique per company, deleted areas included (see the
+        ServiceArea model). Checked here so a clash reads as which name is
+        taken, not as the generic 409 the IntegrityError handler gives."""
+        filters = [ServiceAreaModel.name.in_(names)]
+        if exclude_uuid:
+            filters.append(ServiceAreaModel.uuid != exclude_uuid)
+        # the repository scopes this to the current company
+        taken = uow.service_area_repository._find_all_by_filters(filters=filters)
+        if not taken:
+            return
+        live = sorted(a.name for a in taken if not a.is_deleted)
+        deleted = sorted(a.name for a in taken if a.is_deleted)
+        parts = []
+        if live:
+            parts.append(f"A service area with this name already exists: {', '.join(live)}")
+        if deleted:
+            # a deleted area keeps its name: past trips still route by it
+            parts.append(f"This name belongs to a deleted service area: {', '.join(deleted)}")
+        raise BadRequestError(". ".join(parts))

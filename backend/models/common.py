@@ -2241,9 +2241,15 @@ class Vehicle(Base):
 
 class ServiceArea(Base):
     __tablename__ = "service_area"
+    # Unique per company, deleted rows included: trips and workflow results
+    # store area NAMES and the router resolves them without an is_deleted
+    # filter, so a reused name would merge two shapes into one route.
+    __table_args__ = (
+        UniqueConstraint('account_uuid', 'name', name='uq_service_area_account_uuid_name'),
+    )
     uuid        = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     account_uuid = Column(String(36), ForeignKey('account.uuid'), nullable=False, index=True)
-    name        = Column(String(120), nullable=False, unique=True)
+    name        = Column(String(120), nullable=False)
     description = Column(Text, nullable=True)
     geometry        = Column(Geometry("POLYGON", srid=4326), nullable=False)
     is_deleted  = Column(Boolean, default=False)
