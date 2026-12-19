@@ -9,6 +9,7 @@ from app.dto.service_area import (
     ClusterPoint,
     OverlappingServiceArea,
     ServiceAreaBatchCreate,
+    ServiceAreaBatchDelete,
     ServiceAreaClusterPreview,
     ServiceAreaClusterPreviewRequest,
 )
@@ -182,6 +183,33 @@ class ServiceAreaDomain:
             created.append(ServiceAreaDomain.create_service_area(
                 uow, area.model_copy(update={"name": name, "created_by_uuid": created_by_uuid})))
         return created
+
+    @staticmethod
+    def delete_service_areas(uow: SqlAlchemyUnitOfWork,
+                             payload: ServiceAreaBatchDelete) -> List[ServiceAreaRead]:
+        """Soft-delete every selected area, or none.
+
+        All or none because a partial delete is the worst outcome of a bulk
+        action: the list refreshes, some rows are gone and some are not, and
+        nobody can tell which. An area that is already deleted, or belongs to
+        another company (the repository is tenant-scoped, so it simply is not
+        found), refuses the whole batch.
+        """
+        uuids = list(dict.fromkeys(payload.uuids))
+        areas = uow.service_area_repository._find_all_by_filters(filters=[
+            ServiceAreaModel.uuid.in_(uuids),
+            ServiceAreaModel.is_deleted.is_(False),
+        ])
+        missing = len(uuids) - len(areas)
+        if missing:
+            raise NotFoundError(
+                f"{missing} of the {len(uuids)} selected service areas were not found; "
+                "they may already be deleted. Nothing was deleted."
+            )
+        for area in areas:
+            area.is_deleted = True
+            uow.service_area_repository.save(model=area, commit=False)
+        return [ServiceAreaRead.from_orm(a) for a in areas]
 
     @staticmethod
     def _ensure_names_free(uow: SqlAlchemyUnitOfWork, names: List[str], exclude_uuid: str = None):

@@ -217,3 +217,10 @@ class ServiceAreaBatchCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     areas: List[ServiceAreaCreate] = Field(..., min_length=1, max_length=MAX_CLUSTER_AREAS)
+
+
+class ServiceAreaBatchDelete(BaseModel):
+    """Soft-delete the selected areas together: all of them or none."""
+    model_config = ConfigDict(extra="forbid")
+
+    uuids: List[str] = Field(..., min_length=1, max_length=500)
