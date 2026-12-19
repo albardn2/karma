@@ -12,6 +12,7 @@ from app.dto.service_area import (
     ServiceAreaListParams,
     ServiceAreaPage,
     ServiceAreaBatchCreate,
+    ServiceAreaBatchDelete,
     ServiceAreaClusterPreviewRequest,
 )
 from models.common import ServiceArea as ServiceAreaModel
@@ -74,6 +75,23 @@ def create_service_areas_batch():
             uow=uow, payload=payload, created_by_uuid=current_user_uuid)
         uow.commit()
     return jsonify([d.model_dump(mode="json") for d in dtos]), 201
+
+
+@service_area_blueprint.route("/batch", methods=["DELETE"])
+@jwt_required()
+@scopes_required(
+    PermissionScope.ADMIN.value,
+    PermissionScope.SUPER_ADMIN.value,
+)
+def delete_service_areas_batch():
+    """Soft-delete the areas selected on the list page in one transaction:
+    all of them or none. DELETE with a body, so the permission check reads it
+    as the delete it is."""
+    payload = ServiceAreaBatchDelete(**(request.get_json(silent=True) or {}))
+    with SqlAlchemyUnitOfWork() as uow:
+        dtos = ServiceAreaDomain.delete_service_areas(uow=uow, payload=payload)
+        uow.commit()
+    return jsonify([d.model_dump(mode="json") for d in dtos]), 200
 
 
 @service_area_blueprint.route("/<string:uuid>", methods=["GET"])

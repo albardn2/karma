@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { apiRequest } from "@/lib/queryClient";
+import { apiErrorMessage, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Checkbox } from "@/components/ui/checkbox";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Map, MapPin, ArrowRight, Plus, Loader2, Sparkles } from "lucide-react";
+import { Map, MapPin, ArrowRight, Plus, Loader2, Sparkles, Trash2 } from "lucide-react";
 import { ServiceAreaFilters } from "@/components/service-areas/ServiceAreaFilters";
 import { ServiceAreaMap } from "@/components/service-areas/ServiceAreaMap";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -50,8 +52,17 @@ interface ServiceAreaFilters {
   per_page: number;
 }
 
+// the confirm dialog names this many areas, then "and N more"
+const CONFIRM_NAMES_SHOWN = 8;
+
 export default function ServiceAreas() {
   const { t } = useLanguage();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  // uuid -> name. Kept across pages and filters, so a selection can be built
+  // up page by page; the bar always says how many are picked in total.
+  const [selected, setSelected] = useState<Record<string, string>>({});
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
   const [filters, setFilters] = useState<Omit<ServiceAreaFilters, 'page' | 'per_page'>>({});
@@ -161,6 +172,40 @@ export default function ServiceAreas() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const selectedCount = Object.keys(selected).length;
+
+  const toggleSelected = (area: { uuid: string; name: string }, on: boolean) =>
+    setSelected((prev) => {
+      const next = { ...prev };
+      if (on) next[area.uuid] = area.name;
+      else delete next[area.uuid];
+      return next;
+    });
+
+  const batchDeleteMutation = useMutation({
+    mutationFn: async (uuids: string[]) =>
+      apiRequest("/service-area/batch", { method: "DELETE", body: { uuids } }),
+    onSuccess: (deleted: unknown[]) => {
+      setSelected({});
+      setConfirmDelete(false);
+      queryClient.invalidateQueries({ queryKey: ["/service-area/"] });
+      toast({
+        title: t("common.success"),
+        description: t("serviceAreas.batchDeleteSuccess", { count: deleted.length }),
+      });
+    },
+    onError: (error: unknown) => {
+      // all or none on the server, so nothing changed: keep the selection
+      setConfirmDelete(false);
+      queryClient.invalidateQueries({ queryKey: ["/service-area/"] });
+      toast({
+        title: t("common.error"),
+        description: apiErrorMessage(error, t("serviceAreas.batchDeleteError")),
+        variant: "destructive",
+      });
+    },
+  });
+
   const totalCount = serviceAreaData?.total_count || 0;
   const totalPages = Math.ceil(totalCount / perPage);
 
@@ -190,6 +235,9 @@ export default function ServiceAreas() {
   }
 
   const serviceAreas = serviceAreaData?.items || [];
+  const pageSelectedCount = serviceAreas.filter((a) => selected[a.uuid] !== undefined).length;
+  const pageAllSelected = serviceAreas.length > 0 && pageSelectedCount === serviceAreas.length;
+  const selectedNames = Object.values(selected).sort((a, b) => a.localeCompare(b));
 
   return (
     <AppLayout>
@@ -254,9 +302,61 @@ export default function ServiceAreas() {
               </div>
             ) : (
               <>
+                {/* Selection bar. Sticky so Delete stays in reach while
+                    ticking down a long page. */}
+                <div
+                  className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border bg-background/95 px-4 py-2 backdrop-blur"
+                  data-testid="service-area-selection-bar"
+                >
+                  <Checkbox
+                    id="select-page-areas"
+                    // not "indeterminate": the shared Checkbox draws the same
+                    // tick for it, which read as "all selected" with 2 of 20
+                    checked={pageAllSelected}
+                    onCheckedChange={(v) => {
+                      for (const area of serviceAreas) toggleSelected(area, v === true);
+                    }}
+                    aria-label={t("serviceAreas.selectPage")}
+                    data-testid="select-page-areas"
+                  />
+                  <label htmlFor="select-page-areas" className="text-sm cursor-pointer select-none">
+                    {t("serviceAreas.selectPage")}
+                  </label>
+                  {selectedCount > 0 && (
+                    <>
+                      <span className="text-sm font-medium" data-testid="selected-count">
+                        {t("serviceAreas.selectedCount", { count: selectedCount })}
+                      </span>
+                      <Button variant="ghost" size="sm" onClick={() => setSelected({})}>
+                        {t("serviceAreas.clearSelection")}
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        className="ms-auto"
+                        onClick={() => setConfirmDelete(true)}
+                        data-testid="delete-selected-areas"
+                      >
+                        <Trash2 className="h-4 w-4 me-2" />
+                        {t("serviceAreas.deleteSelected", { count: selectedCount })}
+                      </Button>
+                    </>
+                  )}
+                </div>
+
                 {serviceAreas.map((area) => (
-                  <Link key={area.uuid} href={`/service-areas/${area.uuid}`}>
-                    <Card className="hover:shadow-md transition-all duration-200 cursor-pointer border hover:border-[#5469D4]/20">
+                  <div key={area.uuid} className="flex items-start gap-3">
+                  {/* outside the Link: a checkbox inside it would navigate on
+                      every tick */}
+                  <Checkbox
+                    className="mt-8"
+                    checked={selected[area.uuid] !== undefined}
+                    onCheckedChange={(v) => toggleSelected(area, v === true)}
+                    aria-label={t("serviceAreas.selectArea", { name: area.name })}
+                    data-testid={`select-area-${area.uuid}`}
+                  />
+                  <Link href={`/service-areas/${area.uuid}`} className="flex-1 min-w-0">
+                    <Card className={`hover:shadow-md transition-all duration-200 cursor-pointer border hover:border-[#5469D4]/20 ${selected[area.uuid] !== undefined ? "border-[#5469D4] ring-1 ring-[#5469D4]/40" : ""}`}>
                       <CardContent className="p-6">
                         <div className="flex items-start justify-between">
                           <div className="space-y-3 flex-1">
@@ -299,6 +399,7 @@ export default function ServiceAreas() {
                       </CardContent>
                     </Card>
                   </Link>
+                  </div>
                 ))}
 
                 {/* Pagination */}
@@ -380,6 +481,48 @@ export default function ServiceAreas() {
           </TabsContent>
         </Tabs>
       </div>
+
+      <AlertDialog
+        open={confirmDelete}
+        onOpenChange={(open) => { if (!open && !batchDeleteMutation.isPending) setConfirmDelete(false); }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("serviceAreas.batchDeleteTitle", { count: selectedCount })}</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <ul className="list-disc ps-5 text-sm text-foreground">
+                  {selectedNames.slice(0, CONFIRM_NAMES_SHOWN).map((name) => (
+                    <li key={name}>{name}</li>
+                  ))}
+                  {selectedNames.length > CONFIRM_NAMES_SHOWN && (
+                    <li className="list-none text-muted-foreground">
+                      {t("serviceAreas.andMore", { count: selectedNames.length - CONFIRM_NAMES_SHOWN })}
+                    </li>
+                  )}
+                </ul>
+                <p>{t("serviceAreas.batchDeleteBody")}</p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={batchDeleteMutation.isPending}>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={batchDeleteMutation.isPending}
+              onClick={(e) => {
+                // keep the dialog open until the server answers
+                e.preventDefault();
+                batchDeleteMutation.mutate(Object.keys(selected));
+              }}
+              data-testid="confirm-batch-delete"
+            >
+              {batchDeleteMutation.isPending && <Loader2 className="h-4 w-4 me-2 animate-spin" />}
+              {t("serviceAreas.deleteSelected", { count: selectedCount })}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Holds a tab switch that would unmount the map and take an unsaved
           boundary edit with it. */}

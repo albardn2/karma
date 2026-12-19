@@ -151,6 +151,18 @@ export const en: Record<string, string> = {
   'serviceAreas.cluster.createN': 'Create {count} areas',
   'serviceAreas.cluster.createAreas': 'Create areas',
   'serviceAreas.cluster.createSuccess': '{count} service areas created',
+
+  // List page: multi-select and batch delete
+  'serviceAreas.selectPage': 'Select all on this page',
+  'serviceAreas.selectArea': 'Select {name}',
+  'serviceAreas.selectedCount': '{count} selected',
+  'serviceAreas.clearSelection': 'Clear',
+  'serviceAreas.deleteSelected': 'Delete {count}',
+  'serviceAreas.batchDeleteTitle': 'Delete {count} service areas?',
+  'serviceAreas.andMore': 'and {count} more',
+  'serviceAreas.batchDeleteBody': 'Deleted areas keep their names, so these names cannot be used for new areas. If any of them can no longer be found, nothing is deleted.',
+  'serviceAreas.batchDeleteSuccess': '{count} service areas deleted',
+  'serviceAreas.batchDeleteError': 'Failed to delete the service areas',
 };
 
 export const ar: Record<string, string> = {
@@ -303,4 +315,16 @@ export const ar: Record<string, string> = {
   'serviceAreas.cluster.createN': 'إنشاء {count} مناطق',
   'serviceAreas.cluster.createAreas': 'إنشاء المناطق',
   'serviceAreas.cluster.createSuccess': 'تم إنشاء {count} مناطق خدمة',
+
+  // List page: multi-select and batch delete
+  'serviceAreas.selectPage': 'تحديد الكل في هذه الصفحة',
+  'serviceAreas.selectArea': 'تحديد {name}',
+  'serviceAreas.selectedCount': 'تم تحديد {count}',
+  'serviceAreas.clearSelection': 'مسح',
+  'serviceAreas.deleteSelected': 'حذف {count}',
+  'serviceAreas.batchDeleteTitle': 'حذف {count} من مناطق الخدمة؟',
+  'serviceAreas.andMore': 'و{count} أخرى',
+  'serviceAreas.batchDeleteBody': 'تحتفظ المناطق المحذوفة بأسمائها، لذا لا يمكن استخدام هذه الأسماء لمناطق جديدة. إذا تعذّر العثور على أيٍّ منها، فلن يُحذف شيء.',
+  'serviceAreas.batchDeleteSuccess': 'تم حذف {count} من مناطق الخدمة',
+  'serviceAreas.batchDeleteError': 'تعذّر حذف مناطق الخدمة',
 };
