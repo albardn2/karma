@@ -11,6 +11,8 @@ from app.dto.service_area import (
     ServiceAreaUpdate,
     ServiceAreaListParams,
     ServiceAreaPage,
+    ServiceAreaBatchCreate,
+    ServiceAreaClusterPreviewRequest,
 )
 from models.common import ServiceArea as ServiceAreaModel
 from app.domains.service_area.domain import ServiceAreaDomain
@@ -36,6 +38,42 @@ def create_service_area():
         dto = ServiceAreaDomain.create_service_area(uow=uow, payload=payload)
         uow.commit()
     return jsonify(dto.model_dump(mode="json")), 201
+
+
+@service_area_blueprint.route("/cluster-preview", methods=["POST"])
+@jwt_required()
+@scopes_required(
+    PermissionScope.ADMIN.value,
+    PermissionScope.SUPER_ADMIN.value,
+)
+def cluster_preview():
+    """Propose service areas that tile a drawn boundary, one per cluster of the
+    customers inside it. Writes nothing; POST only because the boundary, the
+    customer query and the settings are a structured body. Same scopes as
+    creating an area, since that is the only thing the proposal is for."""
+    payload = ServiceAreaClusterPreviewRequest(**(request.get_json(silent=True) or {}))
+    with SqlAlchemyUnitOfWork() as uow:
+        dto = ServiceAreaDomain.cluster_preview(uow=uow, request=payload)
+    return jsonify(dto.model_dump(mode="json")), 200
+
+
+@service_area_blueprint.route("/batch", methods=["POST"])
+@jwt_required()
+@scopes_required(
+    PermissionScope.ADMIN.value,
+    PermissionScope.SUPER_ADMIN.value,
+)
+def create_service_areas_batch():
+    """Create the reviewed clusters in one transaction: all of them or none."""
+    current_user_uuid = get_jwt_identity()
+    payload = ServiceAreaBatchCreate(**(request.get_json(silent=True) or {}))
+    with SqlAlchemyUnitOfWork() as uow:
+        # only its existence check matters here; the domain stamps every area
+        add_logged_user_to_payload(uow=uow, user_uuid=current_user_uuid, payload=payload.areas[0])
+        dtos = ServiceAreaDomain.create_service_areas(
+            uow=uow, payload=payload, created_by_uuid=current_user_uuid)
+        uow.commit()
+    return jsonify([d.model_dump(mode="json") for d in dtos]), 201
 
 
 @service_area_blueprint.route("/<string:uuid>", methods=["GET"])

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { MapContainer, TileLayer, useMap } from "react-leaflet";
 import { useQuery } from "@tanstack/react-query";
 import "leaflet/dist/leaflet.css";
@@ -48,6 +48,10 @@ interface ServiceAreaDrawMapProps {
    * amber reference sitting under your own indigo shape reads as a bug).
    */
   excludeServiceAreaUuid?: string;
+  /** Told the applied customer query (null when cleared), for callers that act on it. */
+  onQueryChange?: (expression: QueryNodePayload | null) => void;
+  /** Extra layers drawn on this map, e.g. the clustering preview. */
+  renderOverlay?: (map: L.Map) => ReactNode;
 }
 
 const NO_STATUS: MapLayerStatus = { count: null, loading: false, failed: false };
@@ -262,6 +266,8 @@ export function ServiceAreaDrawMap({
   onGeometryChange,
   initialGeometry = "",
   excludeServiceAreaUuid,
+  onQueryChange,
+  renderOverlay,
 }: ServiceAreaDrawMapProps) {
   const { t } = useLanguage();
   const [map, setMap] = useState<L.Map | null>(null);
@@ -280,8 +286,9 @@ export function ServiceAreaDrawMap({
     (expression: QueryNodePayload) => {
       query.setExpression(expression);
       setShowCustomers(true);
+      onQueryChange?.(expression);
     },
-    [query],
+    [query, onQueryChange],
   );
 
   const customerStatus: MapLayerStatus = queryActive
@@ -302,7 +309,10 @@ export function ServiceAreaDrawMap({
         root={query.root}
         onRootChange={query.setRoot}
         onApply={applyQuery}
-        onClear={() => query.setExpression(null)}
+        onClear={() => {
+          query.setExpression(null);
+          onQueryChange?.(null);
+        }}
       />
 
       {/* z-0 makes this a stacking context: the toggle column is a SIBLING of
@@ -353,6 +363,7 @@ export function ServiceAreaDrawMap({
               interactive={!drawing}
               fallbackLabel={t("serviceAreas.overlayCustomer")}
             />
+            {renderOverlay?.(map)}
           </>
         )}
 
