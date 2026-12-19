@@ -18,7 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Map, MapPin, ArrowRight, Plus, Loader2 } from "lucide-react";
+import { Map, MapPin, ArrowRight, Plus, Loader2, Sparkles } from "lucide-react";
 import { ServiceAreaFilters } from "@/components/service-areas/ServiceAreaFilters";
 import { ServiceAreaMap } from "@/components/service-areas/ServiceAreaMap";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -212,6 +212,12 @@ export default function ServiceAreas() {
               perPage={perPage}
               onPerPageChange={handlePerPageChange}
             />
+            <Link href="/service-areas/cluster">
+              <Button variant="outline" data-testid="cluster-service-areas">
+                <Sparkles className="h-4 w-4 me-2" />
+                {t('serviceAreas.cluster.open')}
+              </Button>
+            </Link>
             <Link href="/service-areas/create">
               <Button className="bg-[#5469D4] hover:bg-[#4356C7] text-white" data-testid="add-service-area">
                 <Plus className="h-4 w-4 me-2" />
