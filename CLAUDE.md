@@ -6,6 +6,8 @@ payments, purchasing, inventory, trips/route distribution with live driver locat
 dashboards. Each tenant is an `account` (a company). There is no core accounting module (no general ledger or
 chart of accounts) yet; money is tracked through financial accounts, transactions, payments and payouts.
 Clients: a React web app (`frontend/`) and an Expo mobile app (`expo_app/`), both in English and Arabic (RTL).
+The public company website (karma-grp.com) lives in `website/`: a separate static-site service with its own
+server and workflows (`website-*.yml`), not part of the ERP. See `website/README.md`.
 
 ## Tech stack
 - **API** (`backend/`): Python 3.10 in Docker (`python:3.10`, local venv is 3.12), Flask 3.1, SQLAlchemy +

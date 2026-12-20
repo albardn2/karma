@@ -5,6 +5,11 @@ on:
   push:
     branches:
       - main
+    # The public website deploys on its own (website-prod-deploy.yml); a
+    # website-only merge must not redeploy the ERP backend.
+    paths-ignore:
+      - 'website/**'
+      - '.github/workflows/website-*.yml'
   # Manual re-run. Without this, a prod deploy that fails or gets wedged has no
   # retry path: the only way to trigger it is another push to main, so a fix
   # already merged can sit undeployed while someone invents a commit to nudge
