@@ -48,20 +48,6 @@ jobs:
           tags: karma-website:ci
 
       # Caddy only reads its config when it starts, so run the image and request
-      # real pages: this catches a broken Caddyfile before it reaches the server.
+      # real pages. Same script as the local test (website/scripts/docker-test.sh).
       - name: Smoke test the image
-        working-directory: .
-        run: |
-          docker run -d --name web -p 8080:80 karma-website:ci
-          for i in $(seq 1 20); do curl -fs -o /dev/null http://localhost:8080/ && break; sleep 1; done
-          check() { code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080$1"); echo "$1 -> $code"; [ "$code" = "$2" ]; }
-          check / 200
-          check /ar/ 200
-          check /wholesale/ 200
-          check /sitemap.xml 200
-          check /llms.txt 200
-          check /no-such-page 404
-          curl -s http://localhost:8080/ar/no-such-page | grep -q 'lang="ar"'
-          curl -sI http://localhost:8080/llms.txt | grep -qi 'charset=utf-8'
-          docker logs web
-          docker rm -f web
+        run: SKIP_BUILD=1 IMAGE=karma-website:ci scripts/docker-test.sh

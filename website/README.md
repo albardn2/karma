@@ -20,6 +20,9 @@ Run from `website/`:
 python3 src/build.py            # build site/ (production)
 python3 src/build.py --todo     # same, with red "content needed" tags
 python3 src/check.py            # check the built pages
+python3 src/build.py --preview  # review copy in site-preview/: relative links, noindex, no analytics
+scripts/docker-test.sh          # build the Docker image, start it, check real pages (same as CI)
+docker run --rm -p 8080:80 karma-website:test   # then browse the image at http://localhost:8080
 python3 -m http.server 8411 --directory site   # preview at http://localhost:8411
 ```
 

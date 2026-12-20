@@ -10,8 +10,11 @@ import json, os, sys, shutil
 from html import escape as e
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'site')
+OUT = os.path.join(ROOT, 'site-preview' if '--preview' in sys.argv else 'site')
 SHOW_TODO = '--todo' in sys.argv
+# --preview: a shareable review copy in site-preview/ (e.g. a Claude artifact or any
+# sub-folder host): relative links, no analytics, no language redirect, noindex.
+PREVIEW = '--preview' in sys.argv
 
 SITE_URL = 'https://karma-grp.com'
 GA4_ID = 'G-JDQ9FDVTRC'  # paste the GA4 measurement ID (G-XXXXXXX) to switch on analytics + lead-click events
@@ -355,11 +358,11 @@ def shell(L, key, title, desc, main, ld=(), head_extra='', noindex=False):
              f'<meta property="og:locale" content="{t["og_locale"]}">\n'
              f'<meta property="og:locale:alternate" content="{T[o]["og_locale"]}">\n'
              f'<meta name="twitter:card" content="summary_large_image">')
-    redirect = LANG_REDIRECT.replace("location.replace('ar/')", f"location.replace('{url('ar',key)}')") if (L=='en' and not noindex) else ''
+    redirect = LANG_REDIRECT.replace("location.replace('ar/')", f"location.replace('{url('ar',key)}')") if (L=='en' and not noindex and not PREVIEW) else ''
     fonts = ['baloo-arabic'] if L=='ar' else ['figtree-latin','baloo-latin']
     preload=''.join(f'<link rel="preload" as="font" type="font/woff2" href="{A}fonts/{f}.woff2" crossorigin>' for f in fonts)
     ga=(f'<script async src="https://www.googletagmanager.com/gtag/js?id={GA4_ID}"></script>'
-        f"<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments)}}gtag('js',new Date());gtag('config','{GA4_ID}');</script>") if GA4_ID else ''
+        f"<script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments)}}gtag('js',new Date());gtag('config','{GA4_ID}');</script>") if (GA4_ID and not PREVIEW) else ''
     graph=json.dumps({"@context":"https://schema.org","@graph":ld_base(L)+list(ld)},ensure_ascii=False).replace('</','<\\/')
     nav=''.join(f'<a href="{href(L,key,h)}">{e(x)}</a>' for h,x in t['nav'])
     dist_href = '#contact' if key!='404' else href(L,key,'#contact')
@@ -374,7 +377,7 @@ def shell(L, key, title, desc, main, ld=(), head_extra='', noindex=False):
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 {redirect}
 <title>{e(title)}</title>
-<meta name="description" content="{e(desc)}">
+{PREVIEW_HEAD if PREVIEW else ''}<meta name="description" content="{e(desc)}">
 {seo}
 <meta name="theme-color" content="#16306b">
 <link rel="icon" type="image/png" href="{A}favicon.png">
@@ -671,9 +674,29 @@ def bust(html):
         return f'{url_}?v={_hash_cache[f]}'
     return re.sub(r'(?:\.\./)?assets/[\w./-]+\.(?:webp|png|jpg|svg|js|mp4|woff2)(?![\w?])', ver, html)
 
+PREVIEW_HEAD = ('<meta name="robots" content="noindex, nofollow">\n'
+    '<meta name="claude:search" content="Preview of the Karma Group website, maker of Mr. Nuts coated peanuts and crunchy corn in Syria. '
+    'Bilingual English and Arabic company site with product, wholesale, export and private label pages. A navy and gold snack brand site with a mascot in a fedora.">\n')
+
+def relativize(rel, html):
+    """Preview only: turn root-absolute links (/assets/x, /wholesale/) into paths relative
+    to this page, with explicit index.html, so the copy works from any folder."""
+    up='../'*rel.count('/') or './'
+    def fix(u):
+        path,rest=re.match(r'([^?#]*)(.*)',u).groups()
+        if path.endswith('/'): path+='index.html'
+        return up+path.lstrip('/')+rest
+    html=re.sub(r'(href|src|poster)="(/[^"]*)"', lambda m:f'{m[1]}="{fix(m[2])}"', html)
+    html=re.sub(r'srcset="([^"]*)"', lambda m:'srcset="'+', '.join(
+        (fix(x.strip().split()[0])+' '+' '.join(x.strip().split()[1:])).strip() if x.strip().startswith('/') else x.strip()
+        for x in m[1].split(','))+'"', html)
+    return html.replace('url(/assets/', 'url('+up+'assets/')
+
 def write(rel, html):
     path=os.path.join(OUT,rel); os.makedirs(os.path.dirname(path),exist_ok=True)
-    open(path,'w',encoding='utf-8').write(bust(html)); print('wrote',rel,os.path.getsize(path))
+    html=bust(html)
+    if PREVIEW: html=relativize(rel, html)
+    open(path,'w',encoding='utf-8').write(html); print('wrote',rel,os.path.getsize(path))
 
 def main():
     # Start from a clean output folder so deleted pages or images never linger.
@@ -687,7 +710,7 @@ def main():
             write(pre+PATHS[key].strip('/')+'/index.html', render_inner(L,key))
         write(pre+'404.html', render_404(L))
     open(os.path.join(OUT,'llms.txt'),'w',encoding='utf-8').write(llms_txt())
-    open(os.path.join(OUT,'robots.txt'),'w').write(f'User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}/sitemap.xml\n')
+    open(os.path.join(OUT,'robots.txt'),'w').write('User-agent: *\nDisallow: /\n' if PREVIEW else f'User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}/sitemap.xml\n')
     import datetime; today=datetime.date.today().isoformat()
     rows=''
     for key in ['home']+INNER:

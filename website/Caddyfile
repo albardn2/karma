@@ -32,9 +32,17 @@
 	# Arabic text in llms.txt needs an explicit charset.
 	header /llms.txt Content-Type "text/plain; charset=utf-8"
 
-	# Redirects from the old Replit site's URLs go here once we have its URL
-	# list, so existing Google rankings carry over, e.g.:
-	# redir /products /products/coated-peanuts/ permanent
+	# Old Replit site addresses. Its only real pages were / and /ar/ (kept as is),
+	# but it answered every path with the home page, so these may have been
+	# linked or bookmarked. Send them to the matching section instead of a 404.
+	@old_about path /about /about/
+	redir @old_about /#mrnuts permanent
+	@old_products path /products /products/
+	redir @old_products /#products permanent
+	@old_contact path /contact /contact/
+	redir @old_contact /#contact permanent
+	@old_home path /en /en/ /home /home/ /blog /blog/
+	redir @old_home / permanent
 
 	file_server
 
