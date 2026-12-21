@@ -41,7 +41,7 @@ In the output, you'll find options to open the app in a
 
 ## Releases (CI/CD)
 
-Builds run on [EAS](https://expo.dev/eas); three GitHub workflows drive them:
+Builds run on [EAS](https://expo.dev/eas); four GitHub workflows drive them:
 
 - **`CI – Build Mobile Apps`** (`.github/workflows/build-apps.yml`) — push a
   commit whose message starts with `[build_apps]` (any branch), or run it
@@ -53,6 +53,12 @@ Builds run on [EAS](https://expo.dev/eas); three GitHub workflows drive them:
   store build that already exists to the track you pick, as a draft or live.
   It builds nothing. Play accepts each `versionCode` once, so move a version
   between tracks with "Promote release" in the Play Console.
+- **`CD – Publish to App Store`** (`.github/workflows/publish-app-store.yml`) —
+  manual only. Sends an iOS store build that is already on TestFlight to Apple's
+  review, and by default it goes live once approved. It builds nothing. Apple
+  accepts each version number once, so raise `expo.version` in `app.json` before
+  building a release. `check-only` reports without changing anything. The App
+  Store Connect API key needs the App Manager or Admin role.
 - **`CD – Publish Mobile Apps to Stores`**
   (`.github/workflows/publish-apps.yml`) — manual only. Pick patch/minor/major:
   it bumps `expo.version` in `app.json`, commits the bump, builds both
