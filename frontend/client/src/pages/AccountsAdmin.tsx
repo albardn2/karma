@@ -693,7 +693,7 @@ export function AccountsPanel() {
                       />
                     </div>
                     {restrictFeatures && (
-                      <PermissionsEditor value={accountPerms} onChange={setAccountPerms} />
+                      <PermissionsEditor value={accountPerms} onChange={setAccountPerms} showRecordVisibility={false} />
                     )}
                     <div className="flex justify-end">
                       <Button
@@ -1004,7 +1004,7 @@ export function AccountsPanel() {
               />
             </div>
             {defaultRestrict && (
-              <PermissionsEditor value={defaultPerms} onChange={setDefaultPerms} />
+              <PermissionsEditor value={defaultPerms} onChange={setDefaultPerms} showRecordVisibility={false} />
             )}
             <div className="flex justify-end">
               <Button

@@ -68,13 +68,14 @@ def assigned_to_clause(user):
     )
 
 
-def assignee_options(session, account_uuid):
+def assignee_options(session, account_uuid, limits=()):
     """Everyone some live trip in this account is assigned to, by name.
 
     Built from the stored assignments rather than the user list, so every option
     matches at least one trip, and so it works for the roles that can read trips
     but not list users. A stored value that resolves to no user is left out: the
-    filter could not match it to anyone either.
+    filter could not match it to anyone either. `limits` are extra conditions on
+    Trip, for a caller who may only see some trips (app/domains/trip/visibility.py).
     """
     from models.common import Task, TaskExecution, Trip, User
 
@@ -87,6 +88,7 @@ def assignee_options(session, account_uuid):
             Trip.account_uuid == account_uuid,
             Trip.is_deleted.is_(False),
             Task.operator == START_TRIP_OPERATOR,
+            *limits,
         )
         .distinct()
         .all()
@@ -110,7 +112,7 @@ def assignee_options(session, account_uuid):
     return sorted(options, key=lambda o: (o["name"].casefold(), o["username"].casefold()))
 
 
-def vehicle_options(session, account_uuid):
+def vehicle_options(session, account_uuid, limits=()):
     """Every vehicle some live trip in this account used, by plate."""
     from models.common import Trip, Vehicle
 
@@ -121,6 +123,7 @@ def vehicle_options(session, account_uuid):
             Vehicle.account_uuid == account_uuid,
             Trip.account_uuid == account_uuid,
             Trip.is_deleted.is_(False),
+            *limits,
         )
         .distinct()
         .all()

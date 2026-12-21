@@ -46,6 +46,23 @@ export function useHasModule(module: string): boolean {
 }
 
 /**
+ * Whether this user may open Trips.
+ *
+ * Stricter than the module grant alone: most role defaults include `trips`, and
+ * the menu has never offered it to those roles. An admin always may; anyone else
+ * needs a checklist someone customised for them (the server decides what counts
+ * as customised) with the module ticked. Which trips they then see is the
+ * server's decision.
+ *
+ * The menu tile and both trip screens read this, so they cannot disagree.
+ */
+export function useCanOpenTrips(): boolean {
+  const { user, isAdmin } = useAuth();
+  const hasModule = useHasModule('trips');
+  return hasModule && (isAdmin || user?.has_custom_permissions === true);
+}
+
+/**
  * Whether this user may perform one verb on one API resource.
  *
  * A MODULE GRANT IS NOT AN ENDPOINT GRANT, and conflating the two is the bug this

@@ -48,6 +48,7 @@ import { LANGUAGE_LABELS } from "@/i18n";
 import { UserLocationMap } from "@/components/location/UserLocationMap";
 import { PermissionsEditor } from "@/components/users/PermissionsEditor";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { copyPerms, normalizePerms } from "@/lib/permissions";
 import type { User, UserUpdateData, PermissionScope, UserPermissions } from "@/lib/types";
 
 const makeUserUpdateSchema = (t: (key: string) => string) =>
@@ -65,18 +66,6 @@ const makeUserUpdateSchema = (t: (key: string) => string) =>
   });
 
 type UserUpdateFormValues = z.infer<ReturnType<typeof makeUserUpdateSchema>>;
-
-// canonical string form so two permission sets compare regardless of order
-const normalizePerms = (p: UserPermissions): string =>
-  JSON.stringify({
-    modules: [...(p.modules ?? [])].sort(),
-    endpoints: Object.fromEntries(
-      Object.entries(p.endpoints ?? {})
-        .filter(([, a]) => (a ?? []).length > 0)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([k, v]) => [k, [...v].sort()])
-    ),
-  });
 
 export default function UserDetail() {
   const [, params] = useRoute("/users/:uuid");
@@ -115,13 +104,7 @@ export default function UserDetail() {
   });
   const presetFor = (scope: string): UserPermissions | null => {
     const preset = catalog?.role_presets?.[(scope || "").split(",")[0]];
-    if (!preset) return null;
-    return {
-      modules: [...(preset.modules ?? [])],
-      endpoints: Object.fromEntries(
-        Object.entries(preset.endpoints ?? {}).map(([k, v]) => [k, [...(v as string[])]])
-      ),
-    };
+    return preset ? copyPerms(preset) : null;
   };
   // changing the role auto-loads that role's pre-defined permissions into the
   // checklist; the admin can then modify them freely
@@ -168,11 +151,7 @@ export default function UserDetail() {
       // seed the checklist from what actually governs the user: their
       // explicit override, else their role preset
       const eff = (user as any).effective_permissions || user.permissions;
-      setFinePermissions(
-        eff
-          ? { modules: eff.modules ?? [], endpoints: eff.endpoints ?? {} }
-          : { modules: [], endpoints: {} }
-      );
+      setFinePermissions(copyPerms(eff));
     }
   }, [user, form, isEditing]);
 

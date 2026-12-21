@@ -35,6 +35,7 @@ from app.domains.trip.list_filters import (
     resolve_assignee_filter_user,
     vehicle_options,
 )
+from app.domains.trip.visibility import assert_trip_visible, visible_trip_filters
 
 from app.dto.auth import PermissionScope
 from app.entrypoint.routes.common.auth import scopes_required, add_logged_user_to_payload
@@ -74,6 +75,7 @@ def create_trip():
 )
 def get_trip(uuid: str):
     with SqlAlchemyUnitOfWork() as uow:
+        assert_trip_visible(uow, uuid)
         m = uow.trip_repository.find_one(uuid=uuid, is_deleted=False)
         if not m:
             raise NotFoundError("Trip not found")
@@ -171,6 +173,7 @@ def audit_trip(uuid: str):
     _require_auditor()
     current_uuid = get_jwt_identity()
     with SqlAlchemyUnitOfWork() as uow:
+        assert_trip_visible(uow, uuid)
         dto = TripDomain.set_audited(
             uow=uow, uuid=uuid, audited=True, audited_by_uuid=current_uuid
         )
@@ -191,6 +194,7 @@ def unaudit_trip(uuid: str):
     """Take a sign-off back, clearing who and when together."""
     _require_auditor()
     with SqlAlchemyUnitOfWork() as uow:
+        assert_trip_visible(uow, uuid)
         dto = TripDomain.set_audited(uow=uow, uuid=uuid, audited=False)
         result = dto.model_dump(mode="json")
         uow.commit()
@@ -218,7 +222,9 @@ def summarize_trips():
     """
     params = TripSummaryParams(**request.args)
     with SqlAlchemyUnitOfWork() as uow:
-        dto = TripDomain.summarize(uow=uow, trip_uuids=params.trip_uuids)
+        dto = TripDomain.summarize(
+            uow=uow, trip_uuids=params.trip_uuids, limits=visible_trip_filters(uow)
+        )
     return jsonify(dto.model_dump(mode="json")), 200
 
 
@@ -241,9 +247,10 @@ def get_trip_filter_options():
     roles. Like `/summary`, a static rule, so it never collides with `/<uuid>`.
     """
     with SqlAlchemyUnitOfWork() as uow:
+        limits = visible_trip_filters(uow)
         dto = TripFilterOptions(
-            assignees=assignee_options(uow.session, uow.account_uuid),
-            vehicles=vehicle_options(uow.session, uow.account_uuid),
+            assignees=assignee_options(uow.session, uow.account_uuid, limits),
+            vehicles=vehicle_options(uow.session, uow.account_uuid, limits),
         )
     return jsonify(dto.model_dump(mode="json")), 200
 
@@ -298,6 +305,7 @@ def get_trip_activity(uuid: str):
     from app.utils.geom_utils import wkt_or_wkb_to_lat_lon
 
     with SqlAlchemyUnitOfWork() as uow:
+        assert_trip_visible(uow, uuid)
         trip = uow.trip_repository.find_one(uuid=uuid, is_deleted=False)
         if not trip:
             raise NotFoundError("Trip not found")
@@ -469,6 +477,7 @@ def update_trip(uuid: str):
     _require_trip_editor()
     payload = TripUpdate(**request.json)
     with SqlAlchemyUnitOfWork() as uow:
+        assert_trip_visible(uow, uuid)
         dto = TripDomain.update_trip(uow=uow, uuid=uuid, payload=payload)
         uow.commit()
     return jsonify(dto.model_dump(mode="json")), 200
@@ -540,6 +549,7 @@ def list_trips():
                 uow.session, uow.account_uuid, params.assigned_user_uuid
             )
             filters.append(assigned_to_clause(assignee))
+        filters.extend(visible_trip_filters(uow))
 
         page = uow.trip_repository.find_all_by_filters_paginated(
             filters=filters,
@@ -685,6 +695,7 @@ def get_trip_tag_funnels(uuid: str):
     from datetime import datetime
 
     with SqlAlchemyUnitOfWork() as uow:
+        assert_trip_visible(uow, uuid)
         trip = uow.trip_repository.find_one(uuid=uuid, is_deleted=False)
         if not trip:
             raise NotFoundError("Trip not found")
@@ -815,6 +826,7 @@ def get_trip_stop_timeline(uuid: str):
     from app.domains.trip.stop_insights import stop_timeline
 
     with SqlAlchemyUnitOfWork() as uow:
+        assert_trip_visible(uow, uuid)
         trip = uow.trip_repository.find_one(uuid=uuid, is_deleted=False)
         if not trip:
             raise NotFoundError("Trip not found")

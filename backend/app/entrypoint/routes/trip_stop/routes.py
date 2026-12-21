@@ -28,9 +28,17 @@ from app.entrypoint.routes.common.analytics import (
 )
 from app.entrypoint.routes.common.errors import BadRequestError
 from models.common import TripStop as TripStopModel
+from app.domains.trip.visibility import assert_trip_visible, visible_trip_stop_filters
 from app.domains.trip_stop.domain import TripStopDomain
 from app.dto.auth import PermissionScope
 from app.entrypoint.routes.trip_stop import trip_stop_blueprint
+
+
+def _assert_stop_visible(uow, uuid):
+    """A missing stop is left to the domain, which already answers 404."""
+    stop = uow.trip_stop_repository.find_one(uuid=uuid)
+    if stop:
+        assert_trip_visible(uow, stop.trip_uuid, "TripStop not found")
 
 
 @trip_stop_blueprint.route("/", methods=["POST"])
@@ -48,6 +56,7 @@ def create_trip_stop():
     payload = TripStopCreate(**request.json)
     with SqlAlchemyUnitOfWork() as uow:
         add_logged_user_to_payload(uow=uow, user_uuid=current_user_uuid, payload=payload)
+        assert_trip_visible(uow, payload.trip_uuid)
         dto = TripStopDomain.create_trip_stop(uow=uow, payload=payload)
         uow.commit()
     return jsonify(dto.model_dump(mode="json")), 201
@@ -70,6 +79,7 @@ def get_trip_stop(uuid: str):
             m = None
         if not m:
             raise NotFoundError("TripStop not found")
+        assert_trip_visible(uow, m.trip_uuid, "TripStop not found")
         dto = TripStopRead.from_orm(m).model_dump(mode="json")
     return jsonify(dto), 200
 #
@@ -87,6 +97,7 @@ def get_trip_stop(uuid: str):
 def update_trip_stop(uuid: str):
     payload = TripStopUpdate(**request.json)
     with SqlAlchemyUnitOfWork() as uow:
+        _assert_stop_visible(uow, uuid)
         dto = TripStopDomain.update_trip_stop(uow=uow, uuid=uuid, payload=payload)
         uow.commit()
     return jsonify(dto.model_dump(mode="json")), 200
@@ -103,6 +114,7 @@ def update_trip_stop(uuid: str):
 )
 def delete_trip_stop(uuid: str):
     with SqlAlchemyUnitOfWork() as uow:
+        _assert_stop_visible(uow, uuid)
         TripStopDomain.delete_trip_stop(uow=uow, uuid=uuid)
         uow.commit()
     return jsonify({"message": "Trip stop deleted successfully"}), 204
@@ -134,6 +146,7 @@ def list_trip_stops():
     with SqlAlchemyUnitOfWork() as uow:
         from models.common import Trip as TripModel
         filters.append(TripStopModel.trip.has(TripModel.is_deleted.is_(False)))
+        filters.extend(visible_trip_stop_filters(uow))
         page = uow.trip_stop_repository.find_all_by_filters_paginated(
             filters=filters,
             page=params.page,
@@ -236,6 +249,9 @@ def customer_history():
     time), not the stop's created_at: every stop of a trip is created in one
     burst when the trip starts, so creation order says nothing about visit
     order within a day.
+
+    Not limited by the own-trips permission: it exists to show earlier visits
+    by anyone, and returns only date, outcome and notes, never whose trip it was.
     """
     params = TripStopHistoryParams(**request.args)
     with SqlAlchemyUnitOfWork() as uow:

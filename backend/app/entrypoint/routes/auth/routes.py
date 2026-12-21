@@ -76,12 +76,13 @@ def permission_catalog():
     choosing to.
     """
     from app.entrypoint.routes.common.permissions import (
-        MODULES, RESOURCES, ACTIONS, resolved_role_presets,
+        MODULES, RESOURCES, ACTIONS, OWN_ONLY_RESOURCES, resolved_role_presets,
     )
     return jsonify({
         "modules": MODULES,
         "resources": RESOURCES,
         "actions": ACTIONS,
+        "own_only_resources": list(OWN_ONLY_RESOURCES),
         "role_presets": resolved_role_presets(),
     }), 200
 

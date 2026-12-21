@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Lang, LANGUAGE_LABELS } from '@/i18n/translations';
-import { useGrantedModules } from '@/hooks/useModuleAccess';
+import { useCanOpenTrips, useGrantedModules } from '@/hooks/useModuleAccess';
 import { rememberTabForReload, takeTabAfterReload } from '@/utils/tabAfterReload';
 
 interface MenuItem {
@@ -38,7 +38,7 @@ const ALL_MENU_ITEMS: MenuItem[] = [
   { id: 1, titleKey: 'menu.customers', icon: '👥', section: 'customers', color: '#5469D4', module: 'customers' },
   { id: 2, titleKey: 'menu.customerOrders', icon: '📋', section: 'customer_orders', color: '#e74c3c', module: 'customer-orders' },
   { id: 3, titleKey: 'menu.distribution', icon: '🚚', section: 'distribution', color: '#16a34a', module: 'workflow-execution' },
-  { id: 4, titleKey: 'menu.trips', icon: '🗺️', section: 'trips', color: '#d97706', adminOnly: true, module: 'trips' },
+  { id: 4, titleKey: 'menu.trips', icon: '🗺️', section: 'trips', color: '#d97706', module: 'trips' },
   { id: 5, titleKey: 'menu.inventory', icon: '📦', section: 'inventory', color: '#0891b2', module: 'inventory' },
   { id: 6, titleKey: 'menu.materials', icon: '🧱', section: 'materials', color: '#7c3aed', module: 'materials' },
   { id: 7, titleKey: 'menu.payments', icon: '💵', section: 'payments', color: '#16a34a', module: 'payments' },
@@ -96,6 +96,10 @@ const FIELD_SECTIONS = new Set(['distribution', 'pricing', 'customer_orders']);
 // preset grants none of the modules below, so the module filter leaves it with an
 // empty menu — which is the honest answer, since the app is a distribution tool and
 // its permissions deny customers, orders and trips outright.
+//
+// The cap is for people who follow their role. Once an admin customises someone's
+// checklist, the checklist is the menu: capping it as well meant ticking a module for
+// a driver did nothing in the app, with no sign of why.
 const FIELD_ROLES = new Set(['sales', 'sales_associate', 'driver']);
 
 export default function HomeScreen() {
@@ -116,6 +120,8 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
 
   const granted = useGrantedModules();
+  const canOpenTrips = useCanOpenTrips();
+  const customised = user?.has_custom_permissions === true;
 
   const menuItems: MenuItem[] = useMemo(() => {
     const scopes: string[] = (user?.permission_scope || '')
@@ -141,15 +147,16 @@ export default function HomeScreen() {
       // tile. Returning early here instead — as this did — made the field menu an
       // override rather than an intersection, so a driver's menu was the one thing in
       // the app the console could never change.
-      if (fieldOnly && !FIELD_SECTIONS.has(i.section)) return false;
+      if (fieldOnly && !customised && !FIELD_SECTIONS.has(i.section)) return false;
       if (i.adminOnly && !isAdmin) return false;
+      if (i.module === 'trips') return canOpenTrips;
       if (i.superAdminOnly && !isSuperAdmin) return false;
       // a tile with no module is gated by scope alone — the platform-owner console has
       // no MODULES entry because it is not a tenant feature an account could be granted
       if (!i.module) return true;
       return granted ? granted.includes(i.module) : true;
     });
-  }, [user?.permission_scope, granted]);
+  }, [user?.permission_scope, granted, canOpenTrips, customised]);
 
   const handleLogout = () => {
     Alert.alert(

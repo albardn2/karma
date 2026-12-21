@@ -8,11 +8,14 @@ interface PermissionCatalog {
   modules: string[];
   resources: string[];
   actions: string[];
+  own_only_resources?: string[];
 }
 
 interface PermissionsEditorProps {
   value: UserPermissions | null;
   onChange: (value: UserPermissions) => void;
+  /** Off for a company's feature cap, which has no "own records" to speak of. */
+  showRecordVisibility?: boolean;
 }
 
 // module id -> existing nav.* translation key (module id = href minus '/')
@@ -56,7 +59,11 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   delete: "users.permDelete",
 };
 
-export function PermissionsEditor({ value, onChange }: PermissionsEditorProps) {
+export function PermissionsEditor({
+  value,
+  onChange,
+  showRecordVisibility = true,
+}: PermissionsEditorProps) {
   const { t } = useLanguage();
 
   const { data: catalog, isLoading } = useQuery<PermissionCatalog>({
@@ -99,6 +106,15 @@ export function PermissionsEditor({ value, onChange }: PermissionsEditorProps) {
 
   const toggleAllModules = (checked: boolean) => {
     onChange({ ...current, modules: checked ? [...modules] : [] });
+  };
+
+  // ----- record visibility -----
+
+  const ownOnlyResources = catalog?.own_only_resources ?? [];
+
+  const toggleSeeAll = (resource: string, seeAll: boolean) => {
+    const others = (current.own_only ?? []).filter((r) => r !== resource);
+    onChange({ ...current, own_only: seeAll ? others : [...others, resource] });
   };
 
   // ----- endpoint toggles -----
@@ -213,7 +229,37 @@ export function PermissionsEditor({ value, onChange }: PermissionsEditorProps) {
         </div>
       </div>
 
-      {/* Section 2: endpoint permissions */}
+      {/* Section 2: every record, or only the user's own */}
+      {showRecordVisibility && ownOnlyResources.length > 0 && (
+        <div className="rounded-lg border">
+          <div className="px-3 py-2 border-b bg-gray-50">
+            <span className="text-sm font-medium">{t("users.permVisibility")}</span>
+          </div>
+          <div className="p-3 space-y-3">
+            {ownOnlyResources.map((resource) => (
+              <label
+                key={resource}
+                className="flex items-start gap-2 text-sm text-start cursor-pointer"
+              >
+                <Checkbox
+                  className="mt-0.5"
+                  checked={!(current.own_only ?? []).includes(resource)}
+                  onCheckedChange={(c) => toggleSeeAll(resource, c === true)}
+                  data-testid={`perm-see-all-${resource}`}
+                />
+                <span>
+                  {t(`users.permSeeAll_${resource}`)}
+                  <span className="block text-xs text-gray-500">
+                    {t(`users.permSeeAllHint_${resource}`)}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Section 3: endpoint permissions */}
       <div className="rounded-lg border">
         <div className="flex items-center justify-between px-3 py-2 border-b bg-gray-50">
           <span className="text-sm font-medium">{t("users.permEndpoints")}</span>

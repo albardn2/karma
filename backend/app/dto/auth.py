@@ -40,6 +40,8 @@ class UserPermissions(BaseModel):
     model_config = ConfigDict(extra="forbid")
     modules: List[str] = []
     endpoints: dict[str, List[str]] = {}
+    # resources limited to the user's own records (OWN_ONLY_RESOURCES)
+    own_only: List[str] = []
 
     @pydantic.model_validator(mode="after")
     def known_keys_only(cls, values):
@@ -47,7 +49,11 @@ class UserPermissions(BaseModel):
             MODULE_SET,
             RESOURCE_SET,
             ACTION_SET,
+            OWN_ONLY_RESOURCES,
         )
+        unknown_own_only = set(values.own_only) - set(OWN_ONLY_RESOURCES)
+        if unknown_own_only:
+            raise ValueError(f"cannot be limited to own records: {sorted(unknown_own_only)}")
         unknown_modules = set(values.modules) - MODULE_SET
         if unknown_modules:
             raise ValueError(f"unknown modules: {sorted(unknown_modules)}")
@@ -193,15 +199,21 @@ class UserRead(BaseModel):
     # what actually governs the user: explicit override or role preset
     # (None for admins = full access). Frontends filter menus on this.
     effective_permissions: Optional[dict] = None
+    # True when `permissions` really differs from the role's defaults; the app
+    # then builds the menu from the checklist instead of the role's short menu
+    has_custom_permissions: bool = False
 
     @pydantic.model_validator(mode="after")
     def resolve_effective(cls, values):
-        from app.entrypoint.routes.common.permissions import preset_for_scope
+        from app.entrypoint.routes.common.permissions import differs_from_role, preset_for_scope
         scopes = set((values.permission_scope or "").split(","))
         if scopes & {"admin", "superuser"}:
             values.effective_permissions = None
         elif values.permissions:
             values.effective_permissions = values.permissions
+            values.has_custom_permissions = differs_from_role(
+                values.permissions, values.permission_scope
+            )
         else:
             values.effective_permissions = preset_for_scope(values.permission_scope)
         return values

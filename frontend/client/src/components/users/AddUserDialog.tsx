@@ -28,6 +28,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { PermissionsEditor } from "@/components/users/PermissionsEditor";
+import { copyPerms, normalizePerms } from "@/lib/permissions";
 import { PermissionScope, type UserFormData, type UserPermissions } from "@/lib/types";
 import { LANGUAGE_LABELS } from "@/i18n";
 
@@ -62,12 +63,7 @@ export function AddUserDialog({ permissionScopes }: AddUserDialogProps) {
   const applyRolePreset = (scope: string) => {
     const preset = catalog?.role_presets?.[scope];
     if (preset) {
-      setPermissions({
-        modules: [...(preset.modules ?? [])],
-        endpoints: Object.fromEntries(
-          Object.entries(preset.endpoints ?? {}).map(([k, v]) => [k, [...(v as string[])]])
-        ),
-      });
+      setPermissions(copyPerms(preset));
       setPermissionsOpen(true);
     } else {
       // A role with no preset (admins; it_support, which grants only the Data
@@ -157,7 +153,11 @@ export function AddUserDialog({ permissionScopes }: AddUserDialogProps) {
     const hasSelection =
       permissions.modules.length > 0 ||
       Object.values(permissions.endpoints).some((actions) => actions.length > 0);
-    if (!isAdminScope && hasSelection) {
+    // an untouched checklist is not sent, so the user keeps following their role;
+    // saving a copy would detach them from it without anyone choosing to
+    const preset = catalog?.role_presets?.[selectedScope];
+    const unchanged = preset && normalizePerms(preset) === normalizePerms(permissions);
+    if (!isAdminScope && hasSelection && !unchanged) {
       payload.permissions = permissions;
     }
     createUserMutation.mutate(payload);
