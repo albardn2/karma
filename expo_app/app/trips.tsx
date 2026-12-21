@@ -20,7 +20,7 @@ import { NativeHeader } from '@/components/layout/NativeHeader';
 import { TripSummarySheet } from '@/components/TripSummarySheet';
 import { TripFilterDropdowns } from '@/components/TripFilterDropdowns';
 import { apiCall } from '@/utils/api';
-import { useAuth } from '@/contexts/AuthContext';
+import { useCanOpenTrips } from '@/hooks/useModuleAccess';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { formatMonthDayTime, parseTs } from '@/utils/date';
 import { FORWARD_GLYPH } from '@/utils/rtl';
@@ -144,7 +144,7 @@ function ScrollingChipRow({ children }: { children: React.ReactNode }) {
 export default function TripsScreen() {
   const router = useRouter();
   const { t } = useLanguage();
-  const { isAdmin } = useAuth();
+  const canOpen = useCanOpenTrips();
   const insets = useSafeAreaInsets();
 
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -245,11 +245,11 @@ export default function TripsScreen() {
   );
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!canOpen) return;
     setLoading(true);
     setPage(1);
     fetchPage(1, true).finally(() => setLoading(false));
-  }, [fetchPage, isAdmin]);
+  }, [fetchPage, canOpen]);
 
   // A ref, not the loadingMore state: onEndReached fires again before a state
   // update commits, so a state guard lets two calls through and page N gets
@@ -277,14 +277,14 @@ export default function TripsScreen() {
     setRefreshing(false);
   };
 
-  // hard gate: this module is admins-only (menu also hides it)
-  if (!isAdmin) {
+  // hard gate, on the same answer the menu tile uses
+  if (!canOpen) {
     return (
       <ThemedView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
         <NativeHeader title={t('trips.title')} onBack={() => router.back()} />
         <View style={styles.centered}>
-          <ThemedText style={styles.emptyText}>{t('trips.adminsOnly')}</ThemedText>
+          <ThemedText style={styles.emptyText}>{t('moduleDenied.message')}</ThemedText>
         </View>
       </ThemedView>
     );

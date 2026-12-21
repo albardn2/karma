@@ -122,6 +122,9 @@ export const en: Record<string, string> = {
   'users.permUpdate': 'Update',
   'users.permDelete': 'Delete',
   'users.permLoadingCatalog': 'Loading permission catalog...',
+  'users.permVisibility': 'What they can see',
+  'users.permSeeAll_trip': 'See all trips in the company',
+  'users.permSeeAllHint_trip': 'When off, they only see trips they created or are assigned to.',
 
   // endpoint resource labels (backend permission catalog blueprints)
   'users.res_credit_note_item': 'Credit Note Items',
@@ -320,6 +323,9 @@ export const ar: Record<string, string> = {
   'users.permUpdate': 'تعديل',
   'users.permDelete': 'حذف',
   'users.permLoadingCatalog': 'جارٍ تحميل قائمة الصلاحيات...',
+  'users.permVisibility': 'ما يمكنه رؤيته',
+  'users.permSeeAll_trip': 'رؤية جميع رحلات الشركة',
+  'users.permSeeAllHint_trip': 'عند إيقاف هذا الخيار، يرى المستخدم الرحلات التي أنشأها أو المعيَّنة إليه فقط.',
 
   // endpoint resource labels (backend permission catalog blueprints)
   'users.res_credit_note_item': 'إشعارات دائنة',

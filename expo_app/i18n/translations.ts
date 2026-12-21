@@ -64,7 +64,6 @@ export const translations: Record<Lang, Record<string, string>> = {
     'trips.title': 'Trips',
   'trips.tripGone': 'This trip no longer exists.',
   'trips.couldNotLoad': "Couldn't load this trip.",
-    'trips.adminsOnly': 'This module is for admins only.',
     // audit sign-off — wording matches the web app so the two agree
     'trips.audited': 'Audited',
     'trips.notAudited': 'Not audited',
@@ -1730,7 +1729,6 @@ export const translations: Record<Lang, Record<string, string>> = {
     'trips.title': 'الرحلات',
   'trips.tripGone': 'هذه الرحلة لم تعد موجودة.',
   'trips.couldNotLoad': 'تعذّر تحميل هذه الرحلة.',
-    'trips.adminsOnly': 'هذه الوحدة للمشرفين فقط.',
     // audit sign-off
     'trips.audited': 'مُراجَع',
     'trips.notAudited': 'غير مُراجَع',

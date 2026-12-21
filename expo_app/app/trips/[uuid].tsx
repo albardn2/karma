@@ -14,6 +14,7 @@ import { ThemedView } from '@/components/ThemedView';
 import { NativeHeader } from '@/components/layout/NativeHeader';
 import { apiCall, apiErrorText, isOk } from '@/utils/api';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCanOpenTrips } from '@/hooks/useModuleAccess';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { formatMonthDayTime, parseTs } from '@/utils/date';
 import { TripTrackingMap } from '@/components/TripTrackingMap';
@@ -122,7 +123,11 @@ const parseLatLng = (s?: string | null): { lat: number | null; lng: number | nul
 export default function TripDetailScreen() {
   const router = useRouter();
   const { t, te } = useLanguage();
-  const { isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
+  const canOpen = useCanOpenTrips();
+  // the server lets only these sign a trip off (_require_auditor in the trip routes)
+  const canAudit =
+    isAdmin || String(user?.permission_scope ?? '').split(',').some((s) => s.trim() === 'operation_manager');
   const { uuid } = useLocalSearchParams<{ uuid: string }>();
 
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -172,7 +177,8 @@ export default function TripDetailScreen() {
       apiCall<{ materials: { uuid: string; name: string }[] }>('/material/?page=1&per_page=100'),
       fetchFunnels(),
       apiCall<StopTimeline>(`/trip/${uuid}/stop-timeline`),
-      apiCall<LocationChecks>(`/trip/${uuid}/location-checks`),
+      // driver-monitoring data: the server answers admins only
+      isAdmin ? apiCall<LocationChecks>(`/trip/${uuid}/location-checks`) : null,
     ]);
     if (tripRes.data) {
       setTrip(tripRes.data);
@@ -189,8 +195,8 @@ export default function TripDetailScreen() {
     takeFunnels(funnelRes);
     setTimeline(timelineRes.data ?? null);
     setTimelineFailed(!timelineRes.data);
-    setLocationChecks(checksRes.data ?? null);
-    setLocationChecksFailed(!checksRes.data);
+    setLocationChecks(checksRes?.data ?? null);
+    setLocationChecksFailed(isAdmin && !checksRes?.data);
     setLoading(false);
     setRefreshing(false);
   };
@@ -203,9 +209,9 @@ export default function TripDetailScreen() {
   };
 
   useEffect(() => {
-    if (isAdmin) load();
+    if (canOpen) load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uuid, isAdmin]);
+  }, [uuid, canOpen]);
 
   // money totals per currency (same math as the web analytics tab)
   const orderTotals = useMemo(() => {
@@ -302,13 +308,13 @@ export default function TripDetailScreen() {
     return totals;
   }, [activity]);
 
-  if (!isAdmin) {
+  if (!canOpen) {
     return (
       <ThemedView style={styles.container}>
         <Stack.Screen options={{ headerShown: false }} />
         <NativeHeader title={t('trips.title')} onBack={() => router.back()} />
         <View style={styles.centered}>
-          <ThemedText style={styles.muted}>{t('trips.adminsOnly')}</ThemedText>
+          <ThemedText style={styles.muted}>{t('moduleDenied.message')}</ThemedText>
         </View>
       </ThemedView>
     );
@@ -375,7 +381,8 @@ export default function TripDetailScreen() {
         title={trip.name || trip.vehicle_plate || t('trips.title')}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/trips'))}
         rightButton={
-          trip.workflow_execution_uuid
+          // the location track is admin-only on the server
+          isAdmin && trip.workflow_execution_uuid
             ? { label: t('tracking.button'), onPress: () => setTrackingOn(true) }
             : undefined
         }
@@ -417,20 +424,22 @@ export default function TripDetailScreen() {
                 {trip.is_audited ? t('trips.audited') : t('trips.notAudited')}
               </ThemedText>
             </View>
-            <TouchableOpacity
-              style={[styles.auditBtn, savingAudit && styles.auditBtnDisabled]}
-              onPress={toggleAudit}
-              disabled={savingAudit}
-              testID="trip-audit-toggle"
-            >
-              {savingAudit ? (
-                <ActivityIndicator size="small" color="#5469D4" />
-              ) : (
-                <ThemedText style={styles.auditBtnText}>
-                  {trip.is_audited ? t('trips.undoAudit') : t('trips.markAudited')}
-                </ThemedText>
-              )}
-            </TouchableOpacity>
+            {canAudit && (
+              <TouchableOpacity
+                style={[styles.auditBtn, savingAudit && styles.auditBtnDisabled]}
+                onPress={toggleAudit}
+                disabled={savingAudit}
+                testID="trip-audit-toggle"
+              >
+                {savingAudit ? (
+                  <ActivityIndicator size="small" color="#5469D4" />
+                ) : (
+                  <ThemedText style={styles.auditBtnText}>
+                    {trip.is_audited ? t('trips.undoAudit') : t('trips.markAudited')}
+                  </ThemedText>
+                )}
+              </TouchableOpacity>
+            )}
           </View>
           <ThemedText style={styles.auditNote} testID="trip-audit-note">
             {!trip.is_audited
@@ -515,7 +524,7 @@ export default function TripDetailScreen() {
 
         <TripStopTimelineCard data={timeline} failed={timelineFailed} />
 
-        <TripLocationChecksCard data={locationChecks} failed={locationChecksFailed} />
+        {isAdmin && <TripLocationChecksCard data={locationChecks} failed={locationChecksFailed} />}
 
         {/* costs booked to this trip */}
         {tripExpenses.length > 0 && (

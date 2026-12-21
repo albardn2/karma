@@ -71,7 +71,7 @@ class TripDomain:
         return TripRead.from_orm(trip)
 
     @staticmethod
-    def summarize(uow: SqlAlchemyUnitOfWork, trip_uuids: list[str]) -> TripSummary:
+    def summarize(uow: SqlAlchemyUnitOfWork, trip_uuids: list[str], limits=()) -> TripSummary:
         """Roll several trips up into one cash-and-stock picture.
 
         Deliberately built on the Trip model's own properties (`expected_cash`,
@@ -84,8 +84,8 @@ class TripDomain:
 
         Two things are reported rather than swallowed, because both make the
         totals mean less than they appear to:
-          - uuids that resolve to nothing in this account (deleted, or another
-            tenant's) — counting them as zero would hide that the summary covers
+          - uuids that resolve to nothing in this account (deleted, another
+            tenant's, or outside `limits`, the trips the caller may see) — counting them as zero would hide that the summary covers
             fewer trips than the caller picked;
           - trips with no end snapshot, whose stock has not been counted back in.
         """
@@ -93,6 +93,7 @@ class TripDomain:
             filters=[
                 TripModel.uuid.in_(trip_uuids),
                 TripModel.is_deleted.is_(False),
+                *limits,
             ],
             page=1,
             per_page=MAX_SUMMARY_TRIPS,

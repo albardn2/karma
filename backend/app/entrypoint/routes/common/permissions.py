@@ -6,6 +6,7 @@ Every non-admin user has an EFFECTIVE permissions object:
     {
       "modules":   ["customers", "trips", ...],          # frontend menu tabs
       "endpoints": {"customer": ["create", "read"], ...} # per-blueprint CRUD
+      "own_only":  ["trip"],                             # optional, see OWN_ONLY_RESOURCES
     }
 
 - If the user has an explicit `permissions` column it is used as-is.
@@ -139,6 +140,12 @@ MODULES = [
 ]
 
 RESOURCE_SET = set(RESOURCES)
+
+# Resources a permissions object may limit to the caller's OWN records, by naming
+# them in `own_only`, mapped to the blueprints that expose those records. Absent
+# means every record in the company, which is what every permissions object saved
+# before this existed already allowed.
+OWN_ONLY_RESOURCES = {"trip": ("trip", "trip_stop")}
 
 # Dashboard endpoints that return only the CALLER's own records (their orders,
 # their customers, their assigned stops). Self-scoped by construction, so the
@@ -336,10 +343,45 @@ def preset_for_scope(permission_scope: str | None) -> dict:
         modules.update(preset.get("modules", []))
         for res, acts in (preset.get("endpoints") or {}).items():
             endpoints.setdefault(res, set()).update(acts)
-    return {
+    result = {
         "modules": sorted(modules),
         "endpoints": {r: sorted(a) for r, a in sorted(endpoints.items())},
     }
+    # roles are a union, so a limit survives only if every role that grants the
+    # resource carries it; a role that never granted it has no say
+    own_only = []
+    for res, blueprints in OWN_ONLY_RESOURCES.items():
+        granting = [
+            p for p in (presets.get(s) for s in scopes)
+            if p and any((p.get("endpoints") or {}).get(b) for b in blueprints)
+        ]
+        if granting and all(is_own_only(p, res) for p in granting):
+            own_only.append(res)
+    if own_only:
+        result["own_only"] = own_only
+    return result
+
+
+def is_own_only(permissions: dict | None, resource: str) -> bool:
+    """Is this permissions object limited to the caller's own `resource` records?"""
+    return resource in ((permissions or {}).get("own_only") or [])
+
+
+def differs_from_role(permissions: dict | None, permission_scope: str | None) -> bool:
+    """Did someone actually customise this user, or is their saved checklist just
+    a copy of their role's defaults? The website used to save such a copy onto
+    every user it created, so a non-null column alone does not mean "customised"."""
+    if not permissions:
+        return False
+
+    def canonical(p):
+        return (
+            set(p.get("modules") or []),
+            {r: set(a) for r, a in (p.get("endpoints") or {}).items() if a},
+            set(p.get("own_only") or []),
+        )
+
+    return canonical(permissions) != canonical(preset_for_scope(permission_scope))
 
 
 def effective_permissions(user) -> dict | None:

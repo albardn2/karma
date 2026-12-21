@@ -55,6 +55,8 @@ export enum PermissionScope {
 export interface UserPermissions {
   modules: string[];
   endpoints: Record<string, string[]>;
+  /** resources limited to the user's own records; absent = every record */
+  own_only?: string[];
 }
 
 export interface User {
