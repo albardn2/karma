@@ -41,13 +41,18 @@ In the output, you'll find options to open the app in a
 
 ## Releases (CI/CD)
 
-Builds run on [EAS](https://expo.dev/eas); two GitHub workflows drive them:
+Builds run on [EAS](https://expo.dev/eas); three GitHub workflows drive them:
 
 - **`CI – Build Mobile Apps`** (`.github/workflows/build-apps.yml`) — push a
   commit whose message starts with `[build_apps]` (any branch), or run it
   manually from the Actions tab. Builds an iOS store build → TestFlight, an
-  Android store build → Play **internal** track (draft), plus directly
-  installable ad-hoc iOS / APK Android binaries.
+  Android store build (not uploaded), plus directly installable ad-hoc iOS /
+  APK Android binaries.
+- **`CD – Publish to Google Play`**
+  (`.github/workflows/publish-google-play.yml`) — manual only. Sends an Android
+  store build that already exists to the track you pick, as a draft or live.
+  It builds nothing. Play accepts each `versionCode` once, so move a version
+  between tracks with "Promote release" in the Play Console.
 - **`CD – Publish Mobile Apps to Stores`**
   (`.github/workflows/publish-apps.yml`) — manual only. Pick patch/minor/major:
   it bumps `expo.version` in `app.json`, commits the bump, builds both
