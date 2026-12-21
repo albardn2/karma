@@ -17,6 +17,7 @@ import { NativeHeader } from '@/components/layout/NativeHeader';
 import { BottomNavigation } from '@/components/layout/BottomNavigation';
 import { apiCall } from '@/utils/api';
 import { useAuth } from '@/contexts/AuthContext';
+import { useHasEndpoint } from '@/hooks/useModuleAccess';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { formatMonthDayTime, parseTs } from '@/utils/date';
 import { takeListStale } from '@/utils/listRefresh';
@@ -88,6 +89,9 @@ export default function DistributionScreen() {
   // admins see every trip; everyone else only their own (created or assigned)
   const scopes: string[] = (user?.permission_scope || '').split(',').map((s: string) => s.trim());
   const isAdmin = scopes.includes('admin') || scopes.includes('superuser');
+  // starting a trip creates a workflow execution, so the button follows that
+  // grant and not the role: a role check hid it from people the API lets start one
+  const canStartTrip = useHasEndpoint('workflow_execution', 'create');
   const [workflowUuid, setWorkflowUuid] = useState<string | null>(null);
   const [workflowError, setWorkflowError] = useState<string | null>(null);
   const [executions, setExecutions] = useState<WorkflowExecution[]>([]);
@@ -216,7 +220,7 @@ export default function DistributionScreen() {
       <NativeHeader
         title={t('dist.title')}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        rightButton={isAdmin ? { label: t('dist.startTripButton'), onPress: handleStartTrip } : undefined}
+        rightButton={canStartTrip ? { label: t('dist.startTripButton'), onPress: handleStartTrip } : undefined}
       />
 
       {/* Status filter chips */}
