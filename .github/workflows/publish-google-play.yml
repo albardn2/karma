@@ -1,0 +1,151 @@
+name: CD – Publish to Google Play
+
+# Manual only. Sends an Android store build that ALREADY EXISTS on EAS to the
+# Play track you pick; it builds nothing. Run "CI – Build Mobile Apps" first.
+#
+# Google accepts each versionCode once. To move a version that is already on Play
+# to another track, use "Promote release" in the Play Console instead.
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'Play track (closed-testing = the "Alpha" track)'
+        required: true
+        type: choice
+        default: closed-testing
+        options:
+          - internal-testing
+          - closed-testing
+          - open-testing
+          - production
+      release:
+        description: 'draft = finish it in the Play Console; live = roll out to everyone on the track'
+        required: true
+        type: choice
+        default: draft
+        options:
+          - draft
+          - live
+      build_id:
+        description: 'EAS build id (empty = newest finished store build)'
+        required: false
+        type: string
+
+concurrency:
+  group: publish-google-play
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish Android build
+    runs-on: ubuntu-latest
+    # `live` reaches real users, so it only ever runs from the reviewed branch
+    if: github.event.inputs.release == 'draft' || github.ref == 'refs/heads/main'
+    defaults:
+      run:
+        working-directory: expo_app
+    permissions:
+      contents: read
+    steps:
+      - name: Check the Play key is set
+        working-directory: .
+        env:
+          PLAY_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_BASE64 }}
+        run: |
+          if [ -z "$PLAY_KEY" ]; then
+            echo "::error::The repo secret GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_BASE64 is not set, so nothing can be published. See expo_app/README.md, One-time setup."
+            exit 1
+          fi
+          # only whether it parses: the value itself is never printed
+          if ! echo "$PLAY_KEY" | base64 --decode 2>/dev/null | jq -e '.type == "service_account" and (.private_key | length > 0)' >/dev/null 2>&1; then
+            echo "::error::GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_BASE64 is not a base64-encoded service account JSON key."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: expo_app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Pick the build
+        id: build
+        env:
+          BUILD_ID: ${{ github.event.inputs.build_id }}
+        run: |
+          set -euo pipefail
+          if [ -n "$BUILD_ID" ]; then
+            if ! [[ "$BUILD_ID" =~ ^[0-9a-f-]{36}$ ]]; then
+              echo "::error::build_id must be an EAS build id, like 008a7c12-6bf4-41ea-b22b-ae8e0bbdf418."
+              exit 1
+            fi
+            eas build:view "$BUILD_ID" --json > build.json
+          else
+            # by profile, not `eas submit --latest`: that also considers builds
+            # still running, so it could publish something other than what is shown
+            eas build:list --platform android --buildProfile production --status finished --limit 1 --json --non-interactive | jq '.[0]' > build.json
+          fi
+          # a dev-API or sideload build must never reach Play
+          if ! jq -e '.platform == "ANDROID" and .status == "FINISHED" and .buildProfile == "production"' build.json >/dev/null; then
+            echo "::error::No finished Android build of the production profile was found for this request."
+            exit 1
+          fi
+          echo "id=$(jq -r '.id' build.json)" >> "$GITHUB_OUTPUT"
+          jq -r '"### Android \(.appVersion) (\(.appBuildVersion))\n\nCommit `\(.gitCommitHash[0:7])`, EAS build `\(.id)`"' build.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Write the submit profile
+        env:
+          TRACK: ${{ github.event.inputs.track }}
+          RELEASE: ${{ github.event.inputs.release }}
+        run: |
+          set -euo pipefail
+          # Play's API names for the tracks, which differ from the Console's
+          case "$TRACK" in
+            internal-testing) API_TRACK=internal ;;
+            closed-testing) API_TRACK=alpha ;;
+            open-testing) API_TRACK=beta ;;
+            production) API_TRACK=production ;;
+            *) echo "::error::Unknown track $TRACK"; exit 1 ;;
+          esac
+          case "$RELEASE" in
+            draft) STATUS=draft ;;
+            live) STATUS=completed ;;
+            *) echo "::error::Unknown release type $RELEASE"; exit 1 ;;
+          esac
+          jq --arg track "$API_TRACK" --arg status "$STATUS" \
+            '.submit["play-manual"] = {android: {track: $track, releaseStatus: $status, serviceAccountKeyPath: "./google-service-account-key.json"}}' \
+            eas.json > eas.tmp.json
+          mv eas.tmp.json eas.json
+
+      - name: Publish to Google Play
+        env:
+          PLAY_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY_BASE64 }}
+          BUILD_ID: ${{ steps.build.outputs.id }}
+          TRACK: ${{ github.event.inputs.track }}
+          RELEASE: ${{ github.event.inputs.release }}
+        run: |
+          set -euo pipefail
+          echo "$PLAY_KEY" | base64 --decode > google-service-account-key.json
+          eas submit --platform android --profile play-manual --id "$BUILD_ID" --non-interactive
+          {
+            echo ""
+            echo "Sent to **$TRACK** as **$RELEASE**."
+            if [ "$RELEASE" = draft ]; then echo "Finish it in the Play Console: open the track, review the draft and roll it out."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cleanup secrets
+        if: always()
+        run: rm -f google-service-account-key.json
