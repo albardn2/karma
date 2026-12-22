@@ -1,0 +1,91 @@
+name: CD – Website Prod Deploy
+
+# Deploys the public website (karma-grp.com) on pushes to main that touch
+# website/. It runs on its own droplet with its own secrets, separate from the
+# ERP servers. Manual re-run is available, as for the other deploys.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'website/**'
+      - '.github/workflows/website-prod-deploy.yml'
+  workflow_dispatch:
+
+# One deploy at a time: parallel runs would race on the droplet's compose stack.
+concurrency:
+  group: website-prod-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    name: Build & Push Website Image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine short SHA
+        run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> $GITHUB_ENV
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.CR_PAT }}
+
+      # The Dockerfile builds and checks the pages, so a failing check stops here.
+      - name: Build & push
+        uses: docker/build-push-action@v6
+        with:
+          context: ./website
+          file: ./website/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/albardn2/karma-website:latest-prod
+            ghcr.io/albardn2/karma-website:${{ env.SHORT_SHA }}-prod
+
+  deploy:
+    name: Deploy website prod stack
+    runs-on: ubuntu-latest
+    needs: build
+    # Off until the website droplet exists and DNS for karma-grp.com points at it.
+    # Turn on with the repo variable WEBSITE_DEPLOY_ENABLED=true (Settings →
+    # Secrets and variables → Actions → Variables). Until then merges only
+    # build and push the image, and the Replit site stays live.
+    if: vars.WEBSITE_DEPLOY_ENABLED == 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy compose to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.WEBSITE_PROD_DROPLET_HOST }}
+          username: root
+          password: ${{ secrets.WEBSITE_PROD_DROPLET_PASSWORD }}
+          port: 22
+          source: ./website/docker-compose.prod.yaml
+          target: /root/app
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v0.1.7
+        with:
+          host: ${{ secrets.WEBSITE_PROD_DROPLET_HOST }}
+          username: root
+          password: ${{ secrets.WEBSITE_PROD_DROPLET_PASSWORD }}
+          port: 22
+          script: |
+            cd /root/app/website
+            # Log in and free disk before pulling, as in the frontend deploy:
+            # expired creds or a full disk make `pull` a silent no-op.
+            echo "${{ secrets.CR_PAT }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+            docker image prune -af
+            docker compose -f docker-compose.prod.yaml pull
+            docker compose -f docker-compose.prod.yaml up -d --remove-orphans
