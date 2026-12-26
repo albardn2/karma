@@ -43,6 +43,9 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Optional
 
+from sqlalchemy import func
+
+from app.domains.inventory.domain import InventoryDomain
 from app.domains.reporting.balance_sheet import _inventory
 from app.domains.reporting.reports import _Money, _col, _r, build_sales_summary
 from app.dto.common_enums import Currency
@@ -50,6 +53,7 @@ from app.dto.expense import ExpenseCategory
 from app.dto.material import MaterialType
 from models.common import (
     MONEY_TOLERANCE,
+    CreditNoteItem,
     DebitNoteItem,
     Expense,
     Material,
@@ -170,13 +174,14 @@ class _Buckets:
             self.add(line, p, amount, child)
 
 
-def _sales(uow, b: _Buckets, target: Currency, unconverted: list) -> dict[str, float]:
+def _sales(uow, b: _Buckets, target: Currency, unconverted: list, cost_ctx: dict) -> dict[str, float]:
     """Gross sales by product and by customer category, and the traced cost of
     what was sold, from the Sales Summary. Returns the sales with no known cost
     (not delivered yet, or drawn from a lot of unknown cost), per period."""
     uncosted = {}
     for p, (a, z) in b.periods.items():
-        s = build_sales_summary(uow, date_from=a, date_to=z, target=target, group_by="category_material")
+        s = build_sales_summary(uow, date_from=a, date_to=z, target=target, group_by="category_material",
+                                cost_ctx=cost_ctx)
         unconverted.append(s["unconverted"])
         uncosted[p] = s["totals"].get("uncosted_sales", 0.0)
         for r in s["rows"]:
@@ -215,13 +220,31 @@ def _debit_notes(uow, b: _Buckets, money: _Money, start: datetime, cutoff: datet
 
 def _purchases(uow, b: _Buckets, money: _Money, start: datetime, cutoff: datetime) -> None:
     """For the reconciliation: what was received on purchase orders, on the
-    day it was received (the balance sheet's payables use the same basis)."""
+    day it was received, adjusted by the supplier debit and credit notes on the
+    line. Lot costing prices a receipt at that adjusted price whenever the note
+    was raised, so the notes count here on the receipt day too, or the
+    reconciliation would not tie to the inventory value."""
     acct = uow.account_uuid
+    s = uow.session
+
+    def note_sum(model):
+        return (
+            s.query(model.purchase_order_item_uuid.label("poi"), func.sum(model.amount).label("amt"))
+            .filter(model.account_uuid == acct, model.is_deleted.is_(False),
+                    model.purchase_order_item_uuid.isnot(None))
+            .group_by(model.purchase_order_item_uuid)
+            .subquery()
+        )
+
+    debit, credit = note_sum(DebitNoteItem), note_sum(CreditNoteItem)
     rows = (
-        uow.session.query(
+        s.query(
             PurchaseOrderItem.price_per_unit, PurchaseOrderItem.quantity_received, PurchaseOrderItem.currency,
             PurchaseOrderItem.fulfilled_at, Material.uuid, Material.name,
+            func.coalesce(debit.c.amt, 0), func.coalesce(credit.c.amt, 0),
         )
+        .outerjoin(debit, debit.c.poi == PurchaseOrderItem.uuid)
+        .outerjoin(credit, credit.c.poi == PurchaseOrderItem.uuid)
         .join(PurchaseOrder, PurchaseOrder.uuid == PurchaseOrderItem.purchase_order_uuid)
         .join(Material, Material.uuid == PurchaseOrderItem.material_uuid)
         .filter(
@@ -237,18 +260,17 @@ def _purchases(uow, b: _Buckets, money: _Money, start: datetime, cutoff: datetim
         )
         .all()
     )
-    for price, qty, ccy, at, mu, name in rows:
-        v = money(float(price or 0) * float(qty or 0), ccy, at)
+    for price, qty, ccy, at, mu, name, dn, cn in rows:
+        v = money(float(price or 0) * float(qty or 0) + float(dn) - float(cn), ccy, at)
         if v is not None:
             b.add_dated("purchases", at, v, ("m:" + mu, {"en": name, "ar": name}, None))
 
 
-def _manual_stock(uow, b: _Buckets, target: Currency, start: datetime, cutoff: datetime) -> None:
+def _manual_stock(uow, b: _Buckets, cost_ctx: dict, start: datetime, cutoff: datetime) -> None:
     """For the reconciliation: stock added by hand (an opening balance, a count
     gain), valued at its lot's cost. Without it, a business that loads stock
     by hand rather than on a PO never reconciles. A lot of unknown cost adds
     nothing here, as it adds nothing to the inventory value either."""
-    from app.domains.inventory.domain import InventoryDomain
     from models.common import InventoryEvent
 
     acct = uow.account_uuid
@@ -273,9 +295,8 @@ def _manual_stock(uow, b: _Buckets, target: Currency, start: datetime, cutoff: d
         )
         .all()
     )
-    ctx = InventoryDomain.new_cost_context(currency=target)
     for lot, qty, at, mu, name in rows:
-        cost, _ = InventoryDomain._lot_cost_and_quantity(uow=uow, inventory_uuid=lot, ctx=ctx)
+        cost, _ = InventoryDomain._lot_cost_and_quantity(uow=uow, inventory_uuid=lot, ctx=cost_ctx)
         if cost is not None:
             b.add_dated("manual_in", at, float(qty) * cost, ("m:" + mu, {"en": name, "ar": name}, None))
 
@@ -390,6 +411,26 @@ def reconciliation(b: _Buckets, stock: dict[date, float]) -> list[dict]:
     ]
 
 
+def operating_profit_between(uow, *, date_from: date, date_to: date, target: Currency) -> tuple[float, dict]:
+    """Operating profit over one range by the statement's rules, without the
+    reconciliation: the balance sheet's current-year profit."""
+    b = _Buckets({"ytd": (date_from, date_to)})
+    money = _Money(uow, target)
+    start = datetime.combine(date_from, time.min)
+    cutoff = datetime.combine(date_to + timedelta(days=1), time.min)
+    uncosted = _sales(uow, b, target, [], InventoryDomain.new_cost_context(currency=target))
+    _debit_notes(uow, b, money, start, cutoff)
+    _expenses(uow, b, money, start, cutoff)
+    sales = b.lines["gross_sales"]["ytd"]
+    cost = -b.lines["cogs"]["ytd"]
+    expenses = -sum(v["ytd"] for k, v in b.lines.items() if k.startswith("x:"))
+    return sales - cost - expenses, {
+        "from": date_from.isoformat(),
+        "sales": _r(sales), "cost_of_sales": _r(cost), "expenses": _r(expenses),
+        "uncosted_sales": _r(uncosted["ytd"]),
+    }
+
+
 def build_income_statement(uow, *, month: date, target: Currency, today: Optional[date] = None) -> dict:
     today = today or datetime.utcnow().date()
     periods = month_periods(month, today)
@@ -400,11 +441,14 @@ def build_income_statement(uow, *, month: date, target: Currency, today: Optiona
 
     b = _Buckets(periods)
     money = _Money(uow, target)
+    # one lot-cost cache for the whole request: the three sales periods, the
+    # manual stock and the four inventory valuations all cost the same lots
+    cost_ctx = InventoryDomain.new_cost_context(currency=target)
     unconverted = []
-    uncosted_sales = _sales(uow, b, target, unconverted)
+    uncosted_sales = _sales(uow, b, target, unconverted, cost_ctx)
     _debit_notes(uow, b, money, start, cutoff)
     _purchases(uow, b, money, start, cutoff)
-    _manual_stock(uow, b, target, start, cutoff)
+    _manual_stock(uow, b, cost_ctx, start, cutoff)
     _expenses(uow, b, money, start, cutoff)
     lines = assemble(b)
 
@@ -413,7 +457,7 @@ def build_income_statement(uow, *, month: date, target: Currency, today: Optiona
     stock: dict[date, float] = {}
     stock_note = {"uncosted_lots": 0, "negative_lots": 0}
     for d in days:
-        by_type, note = _inventory(uow, d, target)
+        by_type, note = _inventory(uow, d, target, cost_ctx)
         stock[d] = sum(r["amount"] for rows_ in by_type.values() for r in rows_)
         for k in stock_note:
             stock_note[k] = max(stock_note[k], note[k])

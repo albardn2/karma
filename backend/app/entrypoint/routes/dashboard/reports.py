@@ -151,7 +151,10 @@ def report(report_id: str):
                 month = date.fromisoformat(raw + "-01") if raw else today.replace(day=1)
             except ValueError:
                 raise BadRequestError("month must be YYYY-MM")
-            if month > today:
+            # one day of slack: the browser's current month comes from the
+            # local clock, which is already next month after local midnight on
+            # the 1st east of UTC
+            if month > today + timedelta(days=1):
                 raise BadRequestError("month cannot be in the future")
             payload = income_statement.build_income_statement(uow, month=month, target=target, today=today)
         elif report_id == "open-receivables":

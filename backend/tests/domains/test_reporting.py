@@ -355,3 +355,20 @@ def test_reconciliation_ties_inventory_movement_to_the_cost_of_goods_sold():
     assert rows["difference"]["values"]["this"] == 0.0
     assert rows["closing"]["values"]["this"] == -300.0
     assert all(r.get("memo") for r in rows.values())
+
+
+# --- balance sheet snapshot permission ----------------------------------------
+
+from app.entrypoint.routes.common.permissions import endpoint_allowed
+
+
+def test_a_permissions_object_saved_before_snapshots_existed_follows_dashboard_read():
+    legacy = {"endpoints": {"dashboard": ["read"]}}
+    assert endpoint_allowed(legacy, "balance_sheet_snapshot", "POST")
+    assert not endpoint_allowed({"endpoints": {"customer": ["read"]}}, "balance_sheet_snapshot", "POST")
+
+
+def test_an_explicit_snapshot_grant_wins_over_the_dashboard_fallback():
+    explicit = {"endpoints": {"dashboard": ["read"], "balance_sheet_snapshot": ["read"]}}
+    assert endpoint_allowed(explicit, "balance_sheet_snapshot", "GET")
+    assert not endpoint_allowed(explicit, "balance_sheet_snapshot", "POST")

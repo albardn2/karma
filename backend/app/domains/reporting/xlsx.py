@@ -60,6 +60,13 @@ _TOTAL_FILL = PatternFill("solid", fgColor="E8EDF4")
 _THIN = Side(style="thin", color="C9D3E0")
 
 
+def _category_label(value, lang: str):
+    if not value:
+        return None
+    from app.domains.reporting.reports import category_label  # reports imports nothing from here
+    return category_label(value)[lang]
+
+
 def _cell_value(col: dict, raw, lang: str):
     if raw is None:
         return None
@@ -115,7 +122,7 @@ def render(payload: dict, *, lang: str = "en", customer_name: str | None = None)
         ("from", f.get("from")),
         ("to", f.get("to")),
         ("customer", customer_name),
-        ("category", f.get("category")),
+        ("category", _category_label(f.get("category"), lang)),
         ("material_type", f.get("material_type")),
         ("min_days", f.get("min_days") or None),
         ("group_by", _GROUP_BY_LABELS.get(f.get("group_by"), {}).get(lang)),

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileSpreadsheet, Loader2, Printer } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, Loader2, Printer } from "lucide-react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,7 +42,6 @@ interface Line {
     sales: number;
     cost_of_sales: number;
     expenses: number;
-    salaries: number;
     uncosted_sales: number;
   };
 }
@@ -108,10 +107,10 @@ export default function BalanceSheet() {
   useEffect(() => {
     if (touched) return;
     const exact = snaps?.snapshots.find((s) => s.as_of === asOf && s.sheet);
-    if (exact?.sheet) {
-      setCash(exact.sheet.filters.cash ? String(exact.sheet.filters.cash) : "");
-      setDebt(exact.sheet.filters.debt ? String(exact.sheet.filters.debt) : "");
-    }
+    // a date with no save starts empty, so the previous date's figures are
+    // never carried into it (and saved as its month's cash and debt)
+    setCash(exact?.sheet?.filters.cash ? String(exact.sheet.filters.cash) : "");
+    setDebt(exact?.sheet?.filters.debt ? String(exact.sheet.filters.debt) : "");
   }, [snaps, asOf, ccy, touched]);
 
   const money = (v: number | null | undefined) => (v === null || v === undefined ? "—" : fmtMoney(v));
@@ -173,7 +172,8 @@ export default function BalanceSheet() {
   }, [printing]);
 
   const Back = lang === "ar" ? ArrowRight : ArrowLeft;
-  const Closed = lang === "ar" ? ChevronDown : ChevronRight;
+  // collapsed rows point along the reading direction; open ones point down
+  const Closed = lang === "ar" ? ChevronLeft : ChevronRight;
 
   function childDetail(c: Child) {
     if (c.quantity !== undefined) return `${c.quantity.toLocaleString()} ${c.unit ? te(c.unit) : ""}`;
@@ -232,7 +232,6 @@ export default function BalanceSheet() {
                             ["bsSales", ln.breakdown.sales],
                             ["bsCostOfSales", -ln.breakdown.cost_of_sales],
                             ["bsExpenses", -ln.breakdown.expenses],
-                            ["bsSalaries", -ln.breakdown.salaries],
                           ] as const
                         ).map(([k, v]) => (
                           <tr key={k} className="border-b border-gray-100 bg-gray-50/60 text-gray-600">

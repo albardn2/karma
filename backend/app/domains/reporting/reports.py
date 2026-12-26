@@ -142,7 +142,7 @@ def build_aging(uow, *, as_of: date, target: Currency, customer_uuid=None, categ
         row = per_cust.setdefault(it.customer_uuid, {
             "customer_uuid": it.customer_uuid,
             "customer": customers.get(it.customer_uuid).name if it.customer_uuid in customers else "",
-            "category": customers.get(it.customer_uuid).category if it.customer_uuid in customers else "",
+            "category": category_label(customers[it.customer_uuid].category if it.customer_uuid in customers else ""),
             "open_items": 0,
             **{k: 0.0 for k, _, _ in AGING_BUCKETS},
             "total": 0.0,
@@ -194,7 +194,7 @@ def build_customer_balances(uow, *, as_of: date, target: Currency, customer_uuid
         row = per_cust.setdefault(it.customer_uuid, {
             "customer_uuid": it.customer_uuid,
             "customer": info.name if info else "",
-            "category": info.category if info else "",
+            "category": category_label(info.category if info else ""),
             "phone": info.phone if info else "",
             "charges": 0.0, "credits": 0.0, "payments": 0.0, "refunds": 0.0, "balance": 0.0,
             "open_items": 0, "oldest_open": None,
@@ -330,7 +330,7 @@ def build_open_receivables(uow, *, as_of: date, target: Currency, customer_uuid=
             "uuid": it.uuid,
             "customer_uuid": it.customer_uuid,
             "customer": info.name if info else "",
-            "category": info.category if info else "",
+            "category": category_label(info.category if info else ""),
             "kind": it.kind,
             "kind_label": KIND_LABELS[it.kind],
             "number": it.number,
@@ -485,7 +485,7 @@ def line_costs(uow, coi_uuids: list[str], cost_ctx: dict) -> dict[str, dict]:
 
 def build_sales_summary(uow, *, date_from: date, date_to: date, target: Currency,
                         customer_uuid=None, category=None, material_type=None,
-                        group_by: str = "material") -> dict:
+                        group_by: str = "material", cost_ctx: Optional[dict] = None) -> dict:
     """Invoiced sales over [date_from, date_to] by invoice date, with the cost
     of the stock those sales consumed and the gross profit between them.
 
@@ -551,7 +551,9 @@ def build_sales_summary(uow, *, date_from: date, date_to: date, target: Currency
         q = q.filter(Material.type == material_type)
     lines = q.all()
 
-    cost_ctx = InventoryDomain.new_cost_context(currency=target)
+    # a caller running several reports in one request (the income statement)
+    # passes one context so each lot is costed once, not once per call
+    cost_ctx = cost_ctx or InventoryDomain.new_cost_context(currency=target)
     costs = line_costs(uow, [ln.coi_uuid for ln in lines], cost_ctx)
 
     def key_of(ln):

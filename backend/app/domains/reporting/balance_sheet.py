@@ -17,8 +17,8 @@ Liabilities
   Unpaid expenses .......... expenses less the payouts made against them
   External debt ............ typed in by the user
 Equity (derived: assets - liabilities, so the sheet always balances)
-  Current-year profit ...... sales - cost of sales - expenses - salaries, from
-                             1 January of the as-of year
+  Current-year profit ...... the income statement's operating profit from
+                             1 January of the as-of year (one rule for both)
   Capital & retained earnings  the balancing remainder
 
 Cash and debt are entered rather than read from Financial Accounts because the
@@ -29,18 +29,20 @@ marked "external" only because one internal account is allowed per currency).
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, datetime, time
+from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import func
 
 from app.domains.inventory.domain import InventoryDomain
 from app.domains.reporting.receivables import cutoff_for
-from app.domains.reporting.reports import _Money, _col, _r, build_customer_balances, build_sales_summary
+from app.domains.reporting.reports import _Money, _col, _r, build_customer_balances
 from app.dto.common_enums import Currency
 from app.dto.material import MaterialType
 from models.common import (
     MONEY_TOLERANCE,
+    CreditNoteItem,
+    DebitNoteItem,
     Expense,
     FixedAsset,
     Inventory,
@@ -97,7 +99,7 @@ def _line(key: str, amount: Optional[float], children: Optional[list] = None, **
             "children": children or [], **extra}
 
 
-def _inventory(uow, as_of: date, target: Currency) -> tuple[dict[str, list], dict]:
+def _inventory(uow, as_of: date, target: Currency, cost_ctx: Optional[dict] = None) -> tuple[dict[str, list], dict]:
     """Stock on hand per material on the as-of day, valued at each lot's cost.
     Returns ({material_type: [child rows]}, disclosure)."""
     s = uow.session
@@ -123,7 +125,7 @@ def _inventory(uow, as_of: date, target: Currency) -> tuple[dict[str, list], dic
         .group_by(Inventory.uuid, Material.uuid, Material.name, Material.type, Material.measure_unit)
         .all()
     )
-    ctx = InventoryDomain.new_cost_context(currency=target)
+    ctx = cost_ctx or InventoryDomain.new_cost_context(currency=target)
     per_mat: dict[str, dict] = {}
     uncosted_lots = 0
     negative_lots = 0
@@ -177,9 +179,11 @@ def _fixed_assets(uow, as_of: date, money: _Money) -> list[dict]:
 
 
 def _supplier_balances(uow, as_of: date, money: _Money) -> list[dict]:
-    """Per vendor: value received on its purchase orders minus payouts made on
-    them, by the as-of day. Positive = owed to the vendor, negative = paid in
-    advance."""
+    """Per vendor: value received on its purchase orders, adjusted by the
+    supplier debit and credit notes on those lines, minus payouts made on them,
+    by the as-of day. Positive = owed to the vendor, negative = paid in advance.
+    The notes are the same adjustment lot costing applies
+    (adjusted_price_per_unit), so payables and stock value agree."""
     s = uow.session
     acct = uow.account_uuid
     cutoff = cutoff_for(as_of)
@@ -198,6 +202,29 @@ def _supplier_balances(uow, as_of: date, money: _Money) -> list[dict]:
         .group_by(PurchaseOrder.vendor_uuid, PurchaseOrderItem.currency)
         .all()
     )
+    received = list(received)
+    for model, sign in ((DebitNoteItem, 1), (CreditNoteItem, -1)):
+        received += [
+            (vendor, ccy, sign * float(amt or 0))
+            for vendor, ccy, amt in (
+                s.query(PurchaseOrder.vendor_uuid, model.currency, func.sum(model.amount))
+                .join(PurchaseOrderItem, PurchaseOrderItem.uuid == model.purchase_order_item_uuid)
+                .join(PurchaseOrder, PurchaseOrder.uuid == PurchaseOrderItem.purchase_order_uuid)
+                .filter(
+                    model.account_uuid == acct,
+                    PurchaseOrderItem.account_uuid == acct,
+                    PurchaseOrder.account_uuid == acct,
+                    model.is_deleted.is_(False),
+                    PurchaseOrderItem.is_deleted.is_(False),
+                    PurchaseOrder.is_deleted.is_(False),
+                    PurchaseOrderItem.is_fulfilled.is_(True),
+                    PurchaseOrderItem.fulfilled_at < cutoff,
+                    model.created_at < cutoff,
+                )
+                .group_by(PurchaseOrder.vendor_uuid, model.currency)
+                .all()
+            )
+        ]
     paid = (
         s.query(PurchaseOrder.vendor_uuid, Payout.currency, func.sum(Payout.amount))
         .join(PurchaseOrder, PurchaseOrder.uuid == Payout.purchase_order_uuid)
@@ -256,36 +283,12 @@ def _unpaid_expenses(uow, as_of: date, money: _Money) -> float:
 
 
 def _current_year_profit(uow, as_of: date, target: Currency) -> tuple[float, dict]:
-    """Sales - cost of sales - expenses - salaries from 1 January to as_of.
-    Sales and cost are the Sales Summary's (cost traced to lots); expenses and
-    salaries convert at their own days, like the profitability dashboard."""
-    year_start = date(as_of.year, 1, 1)
-    summary = build_sales_summary(uow, date_from=year_start, date_to=as_of, target=target)
-    sales = summary["totals"]["sales"]
-    cost = summary["totals"]["cost"]
-    s = uow.session
-    acct = uow.account_uuid
-    start = datetime.combine(year_start, time.min)
-    cutoff = cutoff_for(as_of)
-    money = _Money(uow, target)
-    expenses = sum(
-        money(float(a or 0), c, d) or 0.0
-        for a, c, d in s.query(Expense.amount, Expense.currency, Expense.created_at).filter(
-            Expense.account_uuid == acct, Expense.is_deleted.is_(False),
-            Expense.created_at >= start, Expense.created_at < cutoff)
-    )
-    salaries = sum(
-        money(float(a or 0), c, d) or 0.0
-        for a, c, d in s.query(Payout.amount, Payout.currency, Payout.created_at).filter(
-            Payout.account_uuid == acct, Payout.is_deleted.is_(False), Payout.employee_uuid.isnot(None),
-            Payout.created_at >= start, Payout.created_at < cutoff)
-    )
-    breakdown = {
-        "from": year_start.isoformat(),
-        "sales": _r(sales), "cost_of_sales": _r(cost), "expenses": _r(expenses), "salaries": _r(salaries),
-        "uncosted_sales": summary["totals"].get("uncosted_sales", 0.0),
-    }
-    return sales - cost - expenses - salaries, breakdown
+    """The income statement's operating profit from 1 January to as_of, so the
+    two reports always agree: sales and traced cost of goods sold, customer
+    debit notes, and every expense by category."""
+    from app.domains.reporting.income_statement import operating_profit_between  # imports this module
+
+    return operating_profit_between(uow, date_from=date(as_of.year, 1, 1), date_to=as_of, target=target)
 
 
 def build_balance_sheet(uow, *, as_of: date, target: Currency, cash: float = 0.0, debt: float = 0.0) -> dict:

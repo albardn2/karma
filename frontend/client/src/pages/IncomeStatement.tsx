@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileSpreadsheet, Loader2, Printer } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, Loader2, Printer } from "lucide-react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -136,7 +136,8 @@ export default function IncomeStatement() {
   }, [printing]);
 
   const Back = lang === "ar" ? ArrowRight : ArrowLeft;
-  const Closed = lang === "ar" ? ChevronDown : ChevronRight;
+  // collapsed rows point along the reading direction; open ones point down
+  const Closed = lang === "ar" ? ChevronLeft : ChevronRight;
   const num = "py-2 pe-3 text-end tabular-nums whitespace-nowrap";
   const red = (v: number | null | undefined) => (v !== null && v !== undefined && v < 0 ? "text-red-600" : "");
 

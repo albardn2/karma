@@ -3,7 +3,9 @@ save winning, so the position can be compared month to month."""
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
+
+from sqlalchemy import text
 
 from app.adapters.unit_of_work.sqlalchemy_unit_of_work import SqlAlchemyUnitOfWork
 from app.domains.exchange_rate.converter import CurrencyConverter
@@ -36,7 +38,9 @@ class BalanceSheetSnapshotDomain:
 
     @staticmethod
     def save(uow: SqlAlchemyUnitOfWork, payload: BalanceSheetSnapshotCreate) -> BalanceSheetSnapshotRead:
-        if payload.as_of > datetime.utcnow().date():
+        # one day of slack: the browser picks "today" from the local clock, and
+        # after local midnight east of UTC that is already tomorrow in UTC
+        if payload.as_of > datetime.utcnow().date() + timedelta(days=1):
             raise BadRequestError("A balance sheet can only be saved for today or an earlier day")
         entered = Currency(payload.target_currency)
 
@@ -57,6 +61,14 @@ class BalanceSheetSnapshotDomain:
             sheets[ccy.value] = {k: full[k] for k in _KEEP}
 
         month = month_of(payload.as_of)
+        # Two people saving the same month at once would both miss below and
+        # both insert, and the second would hit the unique (account, month)
+        # constraint as a 500. The lock serialises them for this transaction:
+        # the second waits, then finds and replaces the first one's row.
+        uow.session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:k))"),
+            {"k": f"balance_sheet_snapshot:{uow.account_uuid}:{month}"},
+        )
         repo = uow.balance_sheet_snapshot_repository
         existing = repo.find_first(month=month)  # a deleted save of the month is reused, not duplicated
         replaced = bool(existing and not existing.is_deleted)

@@ -243,7 +243,7 @@ export default function Report({ reportId }: { reportId: ReportId }) {
   const filterSummary = [
     spec.range ? `${t("reports.from")} ${f.from} ${t("reports.to")} ${f.to}` : `${t("reports.asOf")} ${f.asOf}`,
     customerName && `${t("reports.customer")}: ${customerName}`,
-    f.category && `${t("reports.category")}: ${f.category}`,
+    f.category && `${t("reports.category")}: ${te(f.category)}`,
     spec.materialType && f.materialType && `${t("reports.materialType")}: ${te(f.materialType)}`,
     spec.groupBy && `${t("reports.groupBy")}: ${t(GROUP_BY_LABELS[f.groupBy])}`,
     spec.minDays && f.minDays && `${t("reports.minDays")}: ${f.minDays}`,
@@ -388,7 +388,7 @@ export default function Report({ reportId }: { reportId: ReportId }) {
                     <SelectContent>
                       <SelectItem value={ALL}>{t("reports.allCategories")}</SelectItem>
                       {(options?.categories ?? []).map((c) => (
-                        <SelectItem key={c} value={c}>{c}</SelectItem>
+                        <SelectItem key={c} value={c}>{te(c)}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>

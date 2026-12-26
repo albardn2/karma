@@ -427,6 +427,14 @@ def endpoint_allowed(permissions: dict, blueprint: str, method: str) -> bool:
     endpoints = permissions.get("endpoints") or {}
     if action in (endpoints.get(blueprint) or []):
         return True
+    if blueprint == "balance_sheet_snapshot" and blueprint not in endpoints:
+        # A permissions object saved before this resource existed (an account
+        # feature cap, a Super Admin role override, a per-user checklist) does
+        # not mention it, and would lock out saving a balance sheet the same
+        # user can read. Until it is set explicitly it follows the `dashboard`
+        # read grant; the route still requires a money role and the
+        # balance-sheet report assignment.
+        return "read" in (endpoints.get("dashboard") or [])
     return (
         action == "read"
         and blueprint in WORKFLOW_EXECUTION_READ_DEPENDENCIES

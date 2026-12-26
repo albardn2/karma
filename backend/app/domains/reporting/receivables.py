@@ -161,6 +161,9 @@ def load_items(uow, as_of: date, customer_uuids: Optional[set[str]] = None) -> l
             InvoiceItem.account_uuid == acct,
             InvoiceItem.is_deleted.is_(False),
             InvoiceItem.invoice_uuid.in_(inv_ids),
+            # a line added to an older invoice after the as-of day did not
+            # exist on that day
+            InvoiceItem.created_at < cutoff,
         )
         lines = _sum_by(
             live_lines.join(CustomerOrderItem, CustomerOrderItem.uuid == InvoiceItem.customer_order_item_uuid),
