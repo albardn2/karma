@@ -47,6 +47,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   supplies: "#10b981",
   travel: "#14b8a6",
   meals: "#f97316",
+  employee_salaries: "#0d9488",
   other: "#6b7280",
 };
 const FALLBACK_COLORS = ["#64748b", "#a855f7", "#22c55e", "#eab308"];
