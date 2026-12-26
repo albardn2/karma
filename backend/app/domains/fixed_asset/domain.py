@@ -33,7 +33,13 @@ class FixedAssetDomain:
             raise BadRequestError('Either PurchaseOrderItem or Material UUID must be provided')
         if (poi and material) and (poi.material_uuid != material.uuid):
             raise BadRequestError('Material UUID does not match with PurchaseOrderItem UUID')
+        if poi:
+            if payload.currency and payload.currency.value != poi.currency:
+                raise BadRequestError('Currency does not match the PurchaseOrderItem currency')
+        elif not payload.currency:
+            raise BadRequestError('currency is required when not using purchase_order_item_uuid')
         data = payload.model_dump()
+        data['currency'] = payload.currency.value if payload.currency else None
 
         fa = FixedAssetModel(**data)
         if not payload.material_uuid:
@@ -42,6 +48,7 @@ class FixedAssetDomain:
         if payload.purchase_order_item_uuid:
             fa.price_per_unit = poi.price_per_unit
             fa.quantity = poi.quantity
+            fa.currency = poi.currency
 
 
 

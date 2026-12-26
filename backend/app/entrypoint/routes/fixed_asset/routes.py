@@ -13,7 +13,7 @@ from models.common import FixedAsset as FixedAssetModel
 
 from app.entrypoint.routes.fixed_asset import fixed_asset_blueprint
 
-from app.entrypoint.routes.common.errors import NotFoundError
+from app.entrypoint.routes.common.errors import NotFoundError, BadRequestError
 from app.domains.fixed_asset.domain import FixedAssetDomain
 
 from app.dto.auth import PermissionScope
@@ -62,6 +62,9 @@ def update_fixed_asset(uuid: str):
         fa = uow.fixed_asset_repository.find_one(uuid=uuid, is_deleted=False)
         if not fa:
             raise NotFoundError('FixedAsset not found')
+        # The price came from the purchase order item, in that order's currency.
+        if fa.purchase_order_item_uuid and updates.get('currency') not in (None, fa.currency):
+            raise BadRequestError('Cannot change the currency of an asset bought on a purchase order')
         for field, val in updates.items():
             setattr(fa, field, val)
         uow.fixed_asset_repository.save(model=fa, commit=True)
