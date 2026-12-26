@@ -6,6 +6,16 @@ Mark shipped items with ~~strikethrough~~ + **DONE** rather than deleting them, 
 
 ---
 
+## Reporting & Analytics (branch `feat/reporting-analytics`, 2026-12-23)
+
+- **The reports are web only.** The four reports (aging receivables, customer balance summary, open receivables detail, sales summary) live in [pages/Report.tsx](frontend/client/src/pages/Report.tsx) and [dashboard/reports.py](backend/app/entrypoint/routes/dashboard/reports.py). The Expo app's dashboards list ([expo_app/app/dashboards/index.tsx](expo_app/app/dashboards/index.tsx)) intersects with what it implements, so the new catalog ids simply don't show there. A mobile version can read the same JSON (columns carry `label.en/ar`); Excel works as a download; PDF needs `expo-print`. **Medium lift.**
+
+- **`Customer.balance_per_currency` counts invoice-linked notes twice.** [models/common.py `_calculate_balance_per_currency`](backend/models/common.py) adds each invoice's `net_amount_due` (which already includes debit/credit notes on its lines) and then every note carrying the customer, and the note domains set `customer_uuid` on invoice-linked notes too ([debit_note_item/domain.py:30](backend/app/domains/debit_note_item/domain.py#L30), [credit_note_item/domain.py:32](backend/app/domains/credit_note_item/domain.py#L32)). The reports do not reuse it ([reporting/receivables.py](backend/app/domains/reporting/receivables.py) counts a note on an invoice line only once), so a customer with such notes shows a different balance on the customer screen than in the Customer Balance Summary. Needs a product check before changing what the customer screen shows. **Small lift.**
+
+- **What the income statement leaves out (agreed 2026-12-26).** [reporting/income_statement.py](backend/app/domains/reporting/income_statement.py): cost of goods sold is the traced cost of what was sold, with an inventory reconciliation underneath. A purchase-based cost of sales was tried first and dropped. Operating expenses are one line per `ExpenseCategory`. There is no depreciation line, and payouts made directly to employees (not through an expense) are not counted. Discounts, returns, free goods, interest, exchange differences, other income and tax are not on the statement, so net sales is gross sales and the bottom line is operating profit. Customer credit notes are not counted. The reconciliation's monthly difference includes timing, because cost goes by invoice date and stock by movement date. A budget column was asked for and then dropped. **Small lift per line.**
+
+- **Payments with no invoice and no debit note are not receivables items.** A payment recorded against neither (e.g. an unapplied payment on a trip stop) is not in any receivables report, since there is nothing to apply it to. If unapplied cash is a real case, add it as a negative open item per customer. **Small lift.**
+
 ## From PR #62 — trip expenses (merged 2026-07-27, `485f109`)
 
 Found by an adversarial pre-merge review. The one merge blocker it turned up (unguarded `trip_uuid` on `PUT /expense/<uuid>`, which would have let a foreign tenant's trip absorb an expense) was fixed before merge. These are what was consciously left.

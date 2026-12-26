@@ -20,9 +20,9 @@ export const en: Record<string, string> = {
 
   // Dashboards hub + the pre-defined dashboard set (shared ids with the app and the
   // backend catalog — title keys match DASHBOARD_CATALOG's title_key exactly).
-  'dashboards.hubTitle': 'Dashboards',
-  'dashboards.hubSubtitle': 'The reports assigned to your role.',
-  'dashboards.none': 'No dashboards are assigned to your role yet.',
+  'dashboards.hubTitle': 'Reporting and Analytics',
+  'dashboards.hubSubtitle': 'The reports and dashboards assigned to your role.',
+  'dashboards.none': 'No reports or dashboards are assigned to your role yet.',
   'dashboards.businessOverview': 'Business Overview',
   'dashboards.businessOverviewDesc': 'Revenue, collections and activity over a window.',
   'dashboards.profitability': 'Profitability',
@@ -162,9 +162,9 @@ export const ar: Record<string, string> = {
     'تحليلات الأعمال متاحة لمديري النظام ومديري العمليات والمحاسبين.',
 
   // لوحات المعلومات + المجموعة المعرَّفة مسبقاً
-  'dashboards.hubTitle': 'لوحات المعلومات',
-  'dashboards.hubSubtitle': 'التقارير المخصصة لدورك.',
-  'dashboards.none': 'لا توجد لوحات معلومات مخصصة لدورك بعد.',
+  'dashboards.hubTitle': 'التقارير والتحليلات',
+  'dashboards.hubSubtitle': 'التقارير ولوحات المعلومات المخصصة لدورك.',
+  'dashboards.none': 'لا توجد تقارير أو لوحات معلومات مخصصة لدورك بعد.',
   'dashboards.businessOverview': 'نظرة عامة على العمل',
   'dashboards.businessOverviewDesc': 'الإيرادات والتحصيل والنشاط خلال فترة.',
   'dashboards.profitability': 'الربحية',

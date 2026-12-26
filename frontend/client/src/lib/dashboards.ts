@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  Landmark,
   BarChart3,
   TrendingUp,
   Receipt,
@@ -8,6 +9,12 @@ import {
   UserPlus,
   MapPin,
   Filter,
+  Hourglass,
+  Users,
+  FileText,
+  ShoppingCart,
+  Calculator,
+  Scale,
   type LucideIcon,
 } from "lucide-react";
 
@@ -148,4 +155,69 @@ export function visibleDashboards(
   if (!assigned) return IMPLEMENTED_DASHBOARDS;
   const set = new Set(assigned);
   return IMPLEMENTED_DASHBOARDS.filter((d) => set.has(d.id));
+}
+
+/**
+ * Reporting & Analytics: tabular reports with filters and Excel/PDF export, all
+ * rendered by pages/Report.tsx. Same ids as permissions.py DASHBOARD_CATALOG, so
+ * the role assignment decides who sees each one (and the API enforces it).
+ */
+export const IMPLEMENTED_REPORTS: DashboardEntry[] = [
+  {
+    id: "aging-receivables",
+    href: "/dashboards/reports/aging-receivables",
+    icon: Hourglass,
+    titleKey: "reports.agingReceivables",
+    descKey: "reports.agingReceivablesDesc",
+  },
+  {
+    id: "customer-balances",
+    href: "/dashboards/reports/customer-balances",
+    icon: Users,
+    titleKey: "reports.customerBalances",
+    descKey: "reports.customerBalancesDesc",
+  },
+  {
+    id: "open-receivables",
+    href: "/dashboards/reports/open-receivables",
+    icon: FileText,
+    titleKey: "reports.openReceivables",
+    descKey: "reports.openReceivablesDesc",
+  },
+  {
+    id: "sales-summary",
+    href: "/dashboards/reports/sales-summary",
+    icon: ShoppingCart,
+    titleKey: "reports.salesSummary",
+    descKey: "reports.salesSummaryDesc",
+  },
+  {
+    id: "sku-cost-margin",
+    href: "/dashboards/reports/sku-cost-margin",
+    icon: Calculator,
+    titleKey: "reports.skuCostMargin",
+    descKey: "reports.skuCostMarginDesc",
+  },
+  {
+    id: "balance-sheet",
+    href: "/dashboards/reports/balance-sheet",
+    icon: Scale,
+    titleKey: "reports.balanceSheet",
+    descKey: "reports.balanceSheetDesc",
+  },
+  {
+    id: "income-statement",
+    href: "/dashboards/reports/income-statement",
+    icon: Landmark,
+    titleKey: "reports.incomeStatement",
+    descKey: "reports.incomeStatementDesc",
+  },
+];
+
+export function visibleReports(
+  assigned: string[] | null | undefined,
+): DashboardEntry[] {
+  if (!assigned) return IMPLEMENTED_REPORTS;
+  const set = new Set(assigned);
+  return IMPLEMENTED_REPORTS.filter((d) => set.has(d.id));
 }

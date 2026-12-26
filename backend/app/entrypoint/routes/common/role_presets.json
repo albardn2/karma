@@ -27,6 +27,11 @@
             "workflows"
         ],
         "endpoints": {
+            "balance_sheet_snapshot": [
+                "create",
+                "read",
+                "delete"
+            ],
             "credit_note_item": [
                 "read"
             ],
@@ -324,6 +329,11 @@
             "workflows"
         ],
         "endpoints": {
+            "balance_sheet_snapshot": [
+                "create",
+                "read",
+                "delete"
+            ],
             "customer": [
                 "read"
             ],

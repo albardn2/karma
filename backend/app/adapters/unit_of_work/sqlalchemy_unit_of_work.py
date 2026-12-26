@@ -18,6 +18,7 @@ from app.adapters.repositories.purchase_order_repository import PurchaseOrderRep
 from app.adapters.repositories.purchase_order_item_repository import PurchaseOrderItemRepository
 from app.adapters.repositories.financial_account_repository import FinancialAccountRepository
 from app.adapters.repositories.exchange_rate_repository import ExchangeRateRepository
+from app.adapters.repositories.balance_sheet_snapshot_repository import BalanceSheetSnapshotRepository
 from app.adapters.repositories.invoice_template_repository import InvoiceTemplateRepository
 from app.adapters.repositories.warehouse_repository import WarehouseRepository
 from app.adapters.repositories.transaction_repository import TransactionRepository
@@ -124,6 +125,7 @@ class SqlAlchemyUnitOfWork(AbstractUnitOfWork):
         self.purchase_order_item_repository = PurchaseOrderItemRepository(session=self.session, account_uuid=self.account_uuid)
         self.financial_account_repository = FinancialAccountRepository(session=self.session, account_uuid=self.account_uuid)
         self.exchange_rate_repository = ExchangeRateRepository(session=self.session, account_uuid=self.account_uuid)
+        self.balance_sheet_snapshot_repository = BalanceSheetSnapshotRepository(session=self.session, account_uuid=self.account_uuid)
         self.invoice_template_repository = InvoiceTemplateRepository(session=self.session, account_uuid=self.account_uuid)
         self.warehouse_repository = WarehouseRepository(session=self.session, account_uuid=self.account_uuid)  # Placeholder for warehouse repository
         self.transaction_repository = TransactionRepository(session=self.session, account_uuid=self.account_uuid)

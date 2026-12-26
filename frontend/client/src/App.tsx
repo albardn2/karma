@@ -13,6 +13,9 @@ import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
 import Home from "@/pages/Home";
 import Dashboards from "@/pages/Dashboards";
+import Report from "@/pages/Report";
+import BalanceSheet from "@/pages/BalanceSheet";
+import IncomeStatement from "@/pages/IncomeStatement";
 import ProfitabilityDashboard from "@/pages/ProfitabilityDashboard";
 import RevenueOverTimeDashboard from "@/pages/RevenueOverTimeDashboard";
 import SpendDashboard from "@/pages/SpendDashboard";
@@ -132,6 +135,14 @@ function Router() {
       <Route path="/support" component={Support} />
       <Route path="/" component={HomeRoute} />
       <Route path="/dashboards" component={() => <ProtectedRoute><Dashboards /></ProtectedRoute>} />
+      {/* Reporting & Analytics: tabular reports, one generic page per report id */}
+      <Route path="/dashboards/reports/aging-receivables" component={() => <ProtectedRoute><Report reportId="aging-receivables" /></ProtectedRoute>} />
+      <Route path="/dashboards/reports/customer-balances" component={() => <ProtectedRoute><Report reportId="customer-balances" /></ProtectedRoute>} />
+      <Route path="/dashboards/reports/open-receivables" component={() => <ProtectedRoute><Report reportId="open-receivables" /></ProtectedRoute>} />
+      <Route path="/dashboards/reports/sales-summary" component={() => <ProtectedRoute><Report reportId="sales-summary" /></ProtectedRoute>} />
+      <Route path="/dashboards/reports/sku-cost-margin" component={() => <ProtectedRoute><Report reportId="sku-cost-margin" /></ProtectedRoute>} />
+      <Route path="/dashboards/reports/balance-sheet" component={() => <ProtectedRoute><BalanceSheet /></ProtectedRoute>} />
+      <Route path="/dashboards/reports/income-statement" component={() => <ProtectedRoute><IncomeStatement /></ProtectedRoute>} />
       <Route path="/dashboards/business-overview" component={() => <ProtectedRoute><Dashboard /></ProtectedRoute>} />
       <Route path="/dashboards/profitability" component={() => <ProtectedRoute><ProfitabilityDashboard /></ProtectedRoute>} />
       <Route path="/dashboards/revenue-over-time" component={() => <ProtectedRoute><RevenueOverTimeDashboard /></ProtectedRoute>} />

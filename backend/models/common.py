@@ -3018,3 +3018,44 @@ class InvoiceTemplate(Base):
     print_merchant_copy = Column(Boolean, nullable=False, default=False)
 
     is_deleted = Column(Boolean, nullable=False, default=False)
+
+
+class BalanceSheetSnapshot(Base):
+    """A saved balance sheet: one per company per calendar month.
+
+    The balance sheet is rebuilt from live records on every read, so a month
+    that is later edited (a back-dated payment, a corrected lot) changes its
+    numbers. Saving freezes the month-end position for month-to-month
+    comparison. Only the latest save of a month is kept: saving again replaces
+    the row (uq_balance_sheet_snapshot_account_month).
+
+    `sheets` holds the computed sheet in BOTH currencies ({"USD": ..., "SYP": ...})
+    so months compare in either; `cash` and `debt` are what the user typed, in
+    `input_currency`.
+    """
+    __tablename__ = 'balance_sheet_snapshot'
+    __table_args__ = (
+        UniqueConstraint('account_uuid', 'month', name='uq_balance_sheet_snapshot_account_month'),
+    )
+
+    uuid = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    account_uuid = Column(String(36), ForeignKey('account.uuid'), nullable=False, index=True)
+    created_by_uuid = Column(String(36), ForeignKey('user.uuid'), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    month = Column(String(7), nullable=False)        # YYYY-MM of as_of
+    as_of = Column(Date, nullable=False)
+    input_currency = Column(String(3), nullable=False)
+    cash = Column(Float, nullable=False, default=0.0)
+    debt = Column(Float, nullable=False, default=0.0)
+    sheets = Column(JSONB, nullable=False)
+
+    is_deleted = Column(Boolean, nullable=False, default=False)
+
+    created_by = relationship("User", foreign_keys=[created_by_uuid])
+
+    @property
+    def created_by_name(self):
+        u = self.created_by
+        return f"{u.first_name} {u.last_name}".strip() if u else None

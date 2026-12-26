@@ -40,6 +40,7 @@ import * as location from './translations/location';
 import * as misc from './translations/misc';
 import * as legal from './translations/legal';
 import * as dataBrowser from './translations/dataBrowser';
+import * as reports from './translations/reports';
 
 export type Lang = 'en' | 'ar';
 
@@ -85,6 +86,7 @@ const modules = [
   misc,
   legal,
   dataBrowser,
+  reports,
 ];
 
 export const translations: Record<Lang, Record<string, string>> = {
