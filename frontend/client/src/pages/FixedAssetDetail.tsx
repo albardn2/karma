@@ -48,7 +48,7 @@ interface FixedAsset {
   total_price: number;
   current_value: number;
   currency: string;
-  unit: string;
+  unit: string | null;
   created_by_uuid?: string;
   created_at: string;
   is_deleted: boolean;
@@ -484,11 +484,11 @@ export default function FixedAssetDetail() {
                     />
                   ) : (
                     <>
-                      <span className="flex-1">{fixedAsset.quantity} {fixedAsset.unit}</span>
+                      <span className="flex-1">{fixedAsset.quantity} {fixedAsset.unit ?? ''}</span>
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => copyToClipboard(`${fixedAsset.quantity} ${fixedAsset.unit}`, t('fixedAssets.copyLabelQuantity'))}
+                        onClick={() => copyToClipboard(`${fixedAsset.quantity} ${fixedAsset.unit ?? ''}`.trim(), t('fixedAssets.copyLabelQuantity'))}
                       >
                         <Copy className="h-4 w-4" />
                       </Button>

@@ -1629,7 +1629,9 @@ class FixedAsset(Base):
     annual_depreciation_rate = Column(Float, nullable=False)  # in percentage
     purchase_order_item_uuid = Column(String(36), ForeignKey("purchase_order_item.uuid"), nullable=True)
     is_deleted = Column(Boolean, default=False)
-    material_uuid = Column(String(36), ForeignKey("material.uuid"), nullable=False)
+    # Optional: an asset entered by hand (a building, office furniture) need not be a
+    # catalogued material or come from a purchase order.
+    material_uuid = Column(String(36), ForeignKey("material.uuid"), nullable=True)
     quantity = Column(Float, nullable=False)
     price_per_unit = Column(Float, nullable=False)
     # USD or SYP. Copied from the purchase order item when the asset comes from one.
@@ -1656,7 +1658,8 @@ class FixedAsset(Base):
 
     @property
     def unit(self):
-        return self.material.measure_unit
+        # No material, or a material without a measure unit, means no unit.
+        return self.material.measure_unit if self.material else None
     @property
     def total_price(self):
         return self.price_per_unit * self.quantity

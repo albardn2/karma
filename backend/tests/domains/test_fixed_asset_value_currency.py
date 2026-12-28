@@ -119,3 +119,28 @@ def test_currency_that_contradicts_the_purchase_order_item_is_refused():
                                purchase_date="2026-01-01", purchase_order_item_uuid="poi-1")
     with pytest.raises(BadRequestError):
         FixedAssetDomain.create_fixed_asset(uow, payload)
+
+
+# --- optional links ----------------------------------------------------------
+# An asset entered by hand need not be a material or come from a purchase order.
+
+def test_manual_asset_without_material_or_purchase_order_is_created():
+    uow, saved = _uow()
+    uow.material_repository.find_one.return_value = None
+    payload = FixedAssetCreate(name="Factory Machinery", annual_depreciation_rate=10,
+                               purchase_date="2026-12-28", quantity=1, price_per_unit=33500,
+                               currency="USD")
+    result = FixedAssetDomain.create_fixed_asset(uow, payload)
+    assert saved["fa"].material_uuid is None
+    assert saved["fa"].purchase_order_item_uuid is None
+    assert result.unit is None
+    assert result.total_price == 33500
+
+
+def test_material_without_a_measure_unit_reads_as_no_unit():
+    # The reported 422: the material had no measure_unit and the response required one.
+    uow, _ = _uow()
+    uow.material_repository.find_one.return_value = Material(uuid="mat-1", name="machine", measure_unit=None)
+    result = FixedAssetDomain.create_fixed_asset(uow, _manual(currency="USD"))
+    assert result.material_uuid == "mat-1"
+    assert result.unit is None
