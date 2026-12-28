@@ -18,6 +18,8 @@ class ExpenseCategory(str, Enum):
     SUPPLIES = "supplies"
     TRAVEL = "travel"
     MEALS = "meals"
+    EMPLOYEE_SALARIES = "employee_salaries"
+    FUEL = "fuel"
     OTHER = "other"
 
 class ExpenseBase(BaseModel):

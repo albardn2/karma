@@ -48,6 +48,8 @@ export default function ExpenseFormScreen() {
         'supplies',
         'travel',
         'meals',
+        'employee_salaries',
+        'fuel',
         'other',
       ].map((v) => ({ value: v, label: tef(v) })),
     },

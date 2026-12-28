@@ -23,6 +23,7 @@ interface FixedAsset {
   price_per_unit: number;
   total_price: number;
   current_value: number;
+  currency: string;
   unit: string;
   created_by_uuid?: string;
   created_at: string;
@@ -149,7 +150,7 @@ export default function FixedAssets() {
                               {asset.name}
                             </h3>
                             <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-                              ${asset.current_value.toLocaleString()}
+                              {asset.current_value.toLocaleString()} {asset.currency}
                             </Badge>
                             <Badge variant="secondary">
                               {t('fixedAssets.depreciationBadge', { rate: asset.annual_depreciation_rate })}
@@ -159,7 +160,7 @@ export default function FixedAssets() {
                           <div className="flex items-center gap-4 text-sm text-muted-foreground mb-2">
                             <span>{t('fixedAssets.quantityLabel', { quantity: asset.quantity, unit: asset.unit })}</span>
                             <span>•</span>
-                            <span>{t('fixedAssets.purchasePriceLabel', { price: `$${asset.total_price.toLocaleString()}` })}</span>
+                            <span>{t('fixedAssets.purchasePriceLabel', { price: `${asset.total_price.toLocaleString()} ${asset.currency}` })}</span>
                             {asset.purchase_date && (
                               <>
                                 <span>•</span>

@@ -1632,6 +1632,8 @@ class FixedAsset(Base):
     material_uuid = Column(String(36), ForeignKey("material.uuid"), nullable=False)
     quantity = Column(Float, nullable=False)
     price_per_unit = Column(Float, nullable=False)
+    # USD or SYP. Copied from the purchase order item when the asset comes from one.
+    currency = Column(String(120), nullable=False)
 
     # relations
     purchase_order_item = relationship("PurchaseOrderItem", back_populates="fixed_asset")
@@ -1642,7 +1644,9 @@ class FixedAsset(Base):
         # Calculate the current value based on the purchase date and annual depreciation rate
         years = (datetime.utcnow() - self.purchase_date).days / 365.25
         depreciation = (self.annual_depreciation_rate / 100) * years
-        return (self.price_per_unit * self.quantity) * (1 - depreciation)
+        # Straight-line depreciation runs past zero once years * rate > 100%;
+        # a fully depreciated asset is worth nothing, never a negative amount.
+        return max(0.0, (self.price_per_unit * self.quantity) * (1 - depreciation))
 
     def __repr__(self):
         return (
