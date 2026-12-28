@@ -29,6 +29,7 @@ from app.domains.reporting.receivables import (
     KIND_DEBIT_NOTE,
     KIND_INVOICE,
     customer_display_name,
+    invoice_is_live,
     last_payment_dates,
     load_customers,
     load_items,
@@ -538,7 +539,7 @@ def build_sales_summary(uow, *, date_from: date, date_to: date, target: Currency
             CustomerOrderItem.account_uuid == acct,
             Material.account_uuid == acct,
             InvoiceItem.is_deleted.is_(False),
-            Invoice.is_deleted.is_(False),
+            invoice_is_live(),
             Invoice.created_at >= start,
             Invoice.created_at < end,
         )

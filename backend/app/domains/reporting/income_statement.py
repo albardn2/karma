@@ -43,10 +43,11 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Optional
 
-from sqlalchemy import func
+from sqlalchemy import and_, func
 
 from app.domains.inventory.domain import InventoryDomain
 from app.domains.reporting.balance_sheet import _inventory
+from app.domains.reporting.receivables import invoice_is_live
 from app.domains.reporting.reports import _Money, _col, _r, build_sales_summary
 from app.dto.common_enums import Currency
 from app.dto.expense import ExpenseCategory
@@ -56,6 +57,7 @@ from models.common import (
     CreditNoteItem,
     DebitNoteItem,
     Expense,
+    InvoiceItem,
     Material,
     PurchaseOrder,
     PurchaseOrderItem,
@@ -194,7 +196,8 @@ def _sales(uow, b: _Buckets, target: Currency, unconverted: list, cost_ctx: dict
 
 def _debit_notes(uow, b: _Buckets, money: _Money, start: datetime, cutoff: datetime) -> None:
     """Customer debit notes add to sales. Supplier-side notes (vendor or PO
-    line set) are purchasing, not sales."""
+    line set) are purchasing, not sales. A note on an invoice line goes with
+    its invoice: deleting an order does not delete the notes on it."""
     rows = (
         uow.session.query(DebitNoteItem.amount, DebitNoteItem.currency, DebitNoteItem.created_at)
         .filter(
@@ -205,6 +208,9 @@ def _debit_notes(uow, b: _Buckets, money: _Money, start: datetime, cutoff: datet
             DebitNoteItem.vendor_uuid.is_(None),
             DebitNoteItem.purchase_order_item_uuid.is_(None),
             (DebitNoteItem.invoice_item_uuid.isnot(None)) | (DebitNoteItem.customer_uuid.isnot(None)),
+            (DebitNoteItem.invoice_item_uuid.is_(None)) | DebitNoteItem.invoice_item.has(
+                and_(InvoiceItem.is_deleted.is_(False), InvoiceItem.invoice.has(invoice_is_live()))
+            ),
         )
         .all()
     )
