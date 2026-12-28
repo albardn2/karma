@@ -4722,6 +4722,8 @@
       "supplies",
       "travel",
       "meals",
+      "employee_salaries",
+      "fuel",
       "other"
      ],
      "title": "ExpenseCategory",
@@ -4867,6 +4869,8 @@
       "supplies",
       "travel",
       "meals",
+      "employee_salaries",
+      "fuel",
       "other"
      ],
      "title": "ExpenseCategory",
@@ -5060,6 +5064,8 @@
       "supplies",
       "travel",
       "meals",
+      "employee_salaries",
+      "fuel",
       "other"
      ],
      "title": "ExpenseCategory",
