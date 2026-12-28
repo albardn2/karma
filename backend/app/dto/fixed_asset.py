@@ -46,7 +46,7 @@ class FixedAssetRead(FixedAssetBase):
     created_by_uuid: Optional[str] = None
     created_at:      UtcDateTime
     is_deleted:      bool
-    unit:           str
+    unit:           Optional[str] = None
     quantity:        float
     price_per_unit: float
     currency:       str

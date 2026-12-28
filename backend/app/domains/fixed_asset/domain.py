@@ -29,8 +29,6 @@ class FixedAssetDomain:
             material = uow.material_repository.find_one(uuid=payload.material_uuid,is_deleted=False)
             if not material:
                 raise NotFoundError('Material not found')
-        if not poi and not material:
-            raise BadRequestError('Either PurchaseOrderItem or Material UUID must be provided')
         if (poi and material) and (poi.material_uuid != material.uuid):
             raise BadRequestError('Material UUID does not match with PurchaseOrderItem UUID')
         if poi:
@@ -42,7 +40,7 @@ class FixedAssetDomain:
         data['currency'] = payload.currency.value if payload.currency else None
 
         fa = FixedAssetModel(**data)
-        if not payload.material_uuid:
+        if not payload.material_uuid and poi:
             fa.material_uuid = poi.material_uuid
 
         if payload.purchase_order_item_uuid:

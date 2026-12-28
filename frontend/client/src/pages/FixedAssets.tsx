@@ -24,7 +24,7 @@ interface FixedAsset {
   total_price: number;
   current_value: number;
   currency: string;
-  unit: string;
+  unit: string | null;
   created_by_uuid?: string;
   created_at: string;
   is_deleted: boolean;
@@ -158,7 +158,7 @@ export default function FixedAssets() {
                           </div>
 
                           <div className="flex items-center gap-4 text-sm text-muted-foreground mb-2">
-                            <span>{t('fixedAssets.quantityLabel', { quantity: asset.quantity, unit: asset.unit })}</span>
+                            <span>{t('fixedAssets.quantityLabel', { quantity: asset.quantity, unit: asset.unit ?? '' })}</span>
                             <span>•</span>
                             <span>{t('fixedAssets.purchasePriceLabel', { price: `${asset.total_price.toLocaleString()} ${asset.currency}` })}</span>
                             {asset.purchase_date && (
