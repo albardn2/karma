@@ -11,10 +11,11 @@ class BalanceSheetSnapshotCreate(BaseModel):
     same month. Cash and debt are the figures the user typed, in target_currency."""
     model_config = ConfigDict(extra="forbid")
     created_by_uuid: Optional[str] = None
-    as_of: date
+    as_of: date = Field(lt=date.max)
     target_currency: Currency = Currency.USD
-    cash: float = 0.0
-    debt: float = 0.0
+    # JSON bodies may carry NaN/Infinity, which the saved sheet cannot store
+    cash: float = Field(0.0, allow_inf_nan=False)
+    debt: float = Field(0.0, allow_inf_nan=False)
 
 
 class BalanceSheetSnapshotRead(BaseModel):

@@ -2,7 +2,7 @@
 per month (saving again replaces it).
 
 Revision ID: a4c7e2d9f1b3
-Revises: d8a2f6c41e07
+Revises: a3c5e7f9b1d2
 Create Date: 2026-12-26
 """
 from alembic import op
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 revision = "a4c7e2d9f1b3"
-down_revision = "d8a2f6c41e07"
+down_revision = "a3c5e7f9b1d2"
 branch_labels = None
 depends_on = None
 

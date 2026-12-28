@@ -372,3 +372,90 @@ def test_an_explicit_snapshot_grant_wins_over_the_dashboard_fallback():
     explicit = {"endpoints": {"dashboard": ["read"], "balance_sheet_snapshot": ["read"]}}
     assert endpoint_allowed(explicit, "balance_sheet_snapshot", "GET")
     assert not endpoint_allowed(explicit, "balance_sheet_snapshot", "POST")
+
+
+def test_unticked_snapshot_grant_is_a_refusal():
+    # the permissions editor stores [] for an unticked row; it must not fall
+    # back to the dashboard grant the way a missing key does
+    unticked = {"endpoints": {"dashboard": ["read"], "balance_sheet_snapshot": []}}
+    for method in ("GET", "POST", "DELETE"):
+        assert not endpoint_allowed(unticked, "balance_sheet_snapshot", method)
+
+
+def test_fixed_assets_use_their_own_currency():
+    from unittest.mock import MagicMock
+
+    from app.domains.reporting.balance_sheet import _fixed_assets
+    from models.common import FixedAsset
+
+    # entered by hand in SYP: no purchase order line to take a currency from
+    asset = FixedAsset(name="Oven", price_per_unit=1_000_000, quantity=1, annual_depreciation_rate=0,
+                       purchase_date=datetime(2026, 1, 1), currency="SYP")
+    uow = MagicMock()
+    uow.session.query.return_value.filter.return_value.all.return_value = [asset]
+    seen = []
+    _fixed_assets(uow, date(2026, 6, 1), lambda amount, ccy, on: seen.append(ccy) or amount / 10_000)
+    assert set(seen) == {"SYP"}
+
+
+def test_every_expense_category_has_an_arabic_name():
+    from app.domains.reporting.income_statement import CATEGORY_LABELS, expense_categories
+
+    assert [c for c in expense_categories() if c not in CATEGORY_LABELS] == []
+
+
+def test_excel_export_keeps_user_text_as_text():
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from app.domains.reporting import xlsx
+
+    payload = {"report": "aging-receivables", "target_currency": "USD", "filters": {"as_of": "2026-01-01"},
+               "columns": [{"key": "customer", "kind": "text", "label": {"en": "Customer", "ar": "العميل"}},
+                           {"key": "total", "kind": "money", "label": {"en": "Total", "ar": "الإجمالي"}}],
+               "rows": [{"customer": '=HYPERLINK("http://x","y")', "total": 5.0}, {"customer": "a\x0bb", "total": 1.0}],
+               "totals": {"total": 6.0}}
+    ws = load_workbook(BytesIO(xlsx.render(payload, customer_name="=1+1"))).active
+    cells = [c for row in ws.iter_rows() for c in row if c.value is not None]
+    assert [c.value for c in cells if c.data_type == "f"] == []
+    assert {'=HYPERLINK("http://x","y")', "ab", "=1+1"} <= {c.value for c in cells}
+    assert 5 in [c.value for c in cells]
+
+
+@pytest.mark.parametrize("bad", ["nan", "inf", "-inf"])
+def test_cash_and_debt_must_be_finite(bad):
+    from flask import Flask
+    from pydantic import ValidationError
+
+    from app.entrypoint.routes.common.errors import BadRequestError
+    from app.entrypoint.routes.dashboard.reports import _amount_arg
+
+    with Flask(__name__).test_request_context(f"/?cash={bad}"), pytest.raises(BadRequestError):
+        _amount_arg("cash")
+    with pytest.raises(ValidationError):
+        BalanceSheetSnapshotCreate(as_of=date(2026, 1, 1), debt=float(bad))
+
+
+def test_last_representable_date_is_refused():
+    from flask import Flask
+    from pydantic import ValidationError
+
+    from app.entrypoint.routes.common.errors import BadRequestError
+    from app.entrypoint.routes.dashboard.reports import _date_arg
+
+    with Flask(__name__).test_request_context("/?as_of=9999-12-31"), pytest.raises(BadRequestError):
+        _date_arg("as_of", date(2026, 1, 1))
+    with pytest.raises(ValidationError):
+        BalanceSheetSnapshotCreate(as_of=date.max)
+
+
+def test_unticking_snapshots_counts_as_a_customised_checklist(monkeypatch):
+    from app.entrypoint.routes.common import permissions as perms
+
+    # a role default saved before the resource existed
+    legacy = {"modules": [], "endpoints": {"dashboard": ["read"]}}
+    monkeypatch.setattr(perms, "resolved_role_presets", lambda: {"accountant": legacy})
+    unticked = {"modules": [], "endpoints": {"dashboard": ["read"], "balance_sheet_snapshot": []}}
+    assert perms.differs_from_role(unticked, "accountant")
+    assert not perms.differs_from_role(dict(legacy), "accountant")

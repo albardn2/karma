@@ -25,8 +25,8 @@ purchase-based statement (2026-12-26):
                       with no known cost yet, or stock added by hand. Machinery
                       and vehicles bought on a PO are fixed assets, not stock,
                       and are left out of purchases.
-  Operating expenses  one line per expense category, salaries included once a
-                      salary category exists. The lines follow ExpenseCategory,
+  Operating expenses  one line per expense category, salaries included
+                      when booked as an expense. The lines follow ExpenseCategory,
                       so a category added there appears here on its own. An
                       expense whose stored category is no longer in the enum is
                       counted under "other" rather than dropped.
@@ -103,8 +103,8 @@ CATEGORY_LABELS = {
     "travel": {"en": "Travel", "ar": "سفر وتنقل"},
     "meals": {"en": "Meals", "ar": "وجبات"},
     "other": {"en": "Other", "ar": "أخرى"},
-    "salary": {"en": "Salaries", "ar": "الرواتب"},
-    "salaries": {"en": "Salaries", "ar": "الرواتب"},
+    "employee_salaries": {"en": "Employee salaries", "ar": "رواتب الموظفين"},
+    "fuel": {"en": "Fuel", "ar": "وقود"},
 }
 
 

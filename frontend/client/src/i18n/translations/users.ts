@@ -127,6 +127,7 @@ export const en: Record<string, string> = {
   'users.permSeeAllHint_trip': 'When off, they only see trips they created or are assigned to.',
 
   // endpoint resource labels (backend permission catalog blueprints)
+  'users.res_balance_sheet_snapshot': 'Saved Balance Sheets',
   'users.res_credit_note_item': 'Credit Note Items',
   'users.res_customer': 'Customers',
   'users.res_customer_order': 'Customer Orders',
@@ -328,6 +329,7 @@ export const ar: Record<string, string> = {
   'users.permSeeAllHint_trip': 'عند إيقاف هذا الخيار، يرى المستخدم الرحلات التي أنشأها أو المعيَّنة إليه فقط.',
 
   // endpoint resource labels (backend permission catalog blueprints)
+  'users.res_balance_sheet_snapshot': 'الميزانيات المحفوظة',
   'users.res_credit_note_item': 'إشعارات دائنة',
   'users.res_customer': 'العملاء',
   'users.res_customer_order': 'طلبات العملاء',

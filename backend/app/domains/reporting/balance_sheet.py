@@ -81,9 +81,6 @@ TYPE_LABELS = {
     "prepared": {"en": "Work in progress", "ar": "قيد التشغيل"},
     "product": {"en": "Finished good", "ar": "بضاعة تامة"},
 }
-# a fixed asset's price carries no currency of its own; the Fixed Assets
-# screen shows it in dollars, so dollars it is unless its PO line says otherwise
-FIXED_ASSET_DEFAULT_CURRENCY = Currency.USD
 
 
 def net_book_value(cost: float, annual_rate_pct: float, purchase_date: datetime, as_of: date) -> float:
@@ -166,9 +163,8 @@ def _fixed_assets(uow, as_of: date, money: _Money) -> list[dict]:
     ):
         cost = float(fa.price_per_unit or 0) * float(fa.quantity or 0)
         nbv = net_book_value(cost, fa.annual_depreciation_rate, fa.purchase_date, as_of)
-        ccy = (fa.purchase_order_item.currency if fa.purchase_order_item else None) or FIXED_ASSET_DEFAULT_CURRENCY.value
-        c_cost = money(cost, ccy, as_of)
-        c_nbv = money(nbv, ccy, as_of)
+        c_cost = money(cost, fa.currency, as_of)
+        c_nbv = money(nbv, fa.currency, as_of)
         if c_nbv is None:
             continue
         rows.append({"label": {"en": fa.name, "ar": fa.name}, "amount": _r(c_nbv),

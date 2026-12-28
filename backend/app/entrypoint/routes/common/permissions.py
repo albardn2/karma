@@ -388,9 +388,13 @@ def differs_from_role(permissions: dict | None, permission_scope: str | None) ->
         return False
 
     def canonical(p):
+        endpoints = dict(p.get("endpoints") or {})
+        # not mentioned is not the same as unticked: see endpoint_allowed
+        if "balance_sheet_snapshot" not in endpoints and "read" in (endpoints.get("dashboard") or []):
+            endpoints["balance_sheet_snapshot"] = list(ACTIONS)
         return (
             set(p.get("modules") or []),
-            {r: set(a) for r, a in (p.get("endpoints") or {}).items() if a},
+            {r: set(a) for r, a in endpoints.items() if a},
             set(p.get("own_only") or []),
         )
 

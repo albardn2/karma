@@ -13,6 +13,7 @@ debt, and a hidden link is not access control.
 
 from __future__ import annotations
 
+import math
 from datetime import date, datetime, timedelta
 
 from flask import Response, g, jsonify, request
@@ -45,9 +46,12 @@ def _date_arg(name: str, default: date) -> date:
     if not raw:
         return default
     try:
-        return date.fromisoformat(raw)
+        value = date.fromisoformat(raw)
     except ValueError:
         raise BadRequestError(f"{name} must be a date (YYYY-MM-DD)")
+    if value == date.max:  # the reports read up to the day after, which does not exist
+        raise BadRequestError(f"{name} is out of range")
+    return value
 
 
 def _target() -> Currency:
@@ -78,9 +82,12 @@ def _amount_arg(name: str) -> float:
     if not raw:
         return 0.0
     try:
-        return float(raw)
+        value = float(raw)
     except ValueError:
         raise BadRequestError(f"{name} must be a number")
+    if not math.isfinite(value):  # float() reads "nan" and "inf", which are not valid JSON
+        raise BadRequestError(f"{name} must be a number")
+    return value
 
 
 def _require_report(report_id: str) -> None:

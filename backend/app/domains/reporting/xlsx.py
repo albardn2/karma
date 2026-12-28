@@ -10,6 +10,7 @@ from datetime import date, datetime
 from io import BytesIO
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
@@ -80,6 +81,17 @@ def _cell_value(col: dict, raw, lang: str):
     return raw
 
 
+def _append(ws, values: list) -> None:
+    """Append a row whose text stays text. Names and notes are typed by users,
+    and openpyxl stores any string starting with "=" as a formula, so a customer
+    called "=HYPERLINK(...)" would run when the file is opened. It also refuses
+    control characters, which would fail the whole export."""
+    ws.append([ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v for v in values])
+    for cell in ws[ws.max_row]:
+        if cell.data_type == "f":
+            cell.data_type = "s"
+
+
 def _append_totals(ws, cols: list, totals: dict, lang: str) -> int:
     """Append the bold totals row and return its row number."""
     total_vals = []
@@ -131,7 +143,7 @@ def render(payload: dict, *, lang: str = "en", customer_name: str | None = None)
     ]
     for key, val in meta:
         if val not in (None, ""):
-            ws.append([_FILTER_LABELS[key][lang], val])
+            _append(ws, [_FILTER_LABELS[key][lang], val])
     unconv = payload.get("unconverted") or {}
     if unconv.get("count"):
         detail = ", ".join(f"{v:,.2f} {k}" for k, v in unconv["by_currency"].items())
@@ -147,7 +159,7 @@ def render(payload: dict, *, lang: str = "en", customer_name: str | None = None)
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
     for row in payload["rows"]:
-        ws.append([_cell_value(c, row.get(c["key"]), lang) for c in cols])
+        _append(ws, [_cell_value(c, row.get(c["key"]), lang) for c in cols])
         r = ws.max_row
         for i, c in enumerate(cols, start=1):
             fmt = _FORMATS.get(c["kind"])

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { FOLLOWS_DASHBOARD, grantsOf } from "@/lib/permissions";
 import { apiRequest } from "@/lib/queryClient";
 import type { UserPermissions } from "@/lib/types";
 
@@ -119,24 +120,30 @@ export function PermissionsEditor({
 
   // ----- endpoint toggles -----
 
+  // An unticked FOLLOWS_DASHBOARD is stored as an empty list: dropping the key
+  // would grant it again.
+  const setGrants = (endpoints: Record<string, string[]>, resource: string, next: string[]) => {
+    if (next.length > 0 || resource === FOLLOWS_DASHBOARD) {
+      endpoints[resource] = next;
+    } else {
+      delete endpoints[resource];
+    }
+  };
+
   const hasAction = (resource: string, action: string) =>
-    (current.endpoints[resource] ?? []).includes(action);
+    grantsOf(current.endpoints, resource).includes(action);
 
   const setEndpoints = (endpoints: Record<string, string[]>) => {
     onChange({ ...current, endpoints });
   };
 
   const toggleEndpoint = (resource: string, action: string, checked: boolean) => {
-    const existing = current.endpoints[resource] ?? [];
+    const existing = grantsOf(current.endpoints, resource);
     const nextActions = checked
       ? Array.from(new Set([...existing, action]))
       : existing.filter((a) => a !== action);
     const endpoints = { ...current.endpoints };
-    if (nextActions.length > 0) {
-      endpoints[resource] = nextActions;
-    } else {
-      delete endpoints[resource];
-    }
+    setGrants(endpoints, resource, nextActions);
     setEndpoints(endpoints);
   };
 
@@ -145,11 +152,7 @@ export function PermissionsEditor({
 
   const toggleRow = (resource: string, checked: boolean) => {
     const endpoints = { ...current.endpoints };
-    if (checked) {
-      endpoints[resource] = [...actions];
-    } else {
-      delete endpoints[resource];
-    }
+    setGrants(endpoints, resource, checked ? [...actions] : []);
     setEndpoints(endpoints);
   };
 
@@ -159,15 +162,11 @@ export function PermissionsEditor({
   const toggleColumn = (action: string, checked: boolean) => {
     const endpoints = { ...current.endpoints };
     for (const resource of resources) {
-      const existing = endpoints[resource] ?? [];
+      const existing = grantsOf(current.endpoints, resource);
       const nextActions = checked
         ? Array.from(new Set([...existing, action]))
         : existing.filter((a) => a !== action);
-      if (nextActions.length > 0) {
-        endpoints[resource] = nextActions;
-      } else {
-        delete endpoints[resource];
-      }
+      setGrants(endpoints, resource, nextActions);
     }
     setEndpoints(endpoints);
   };
