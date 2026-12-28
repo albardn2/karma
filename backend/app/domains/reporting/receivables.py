@@ -26,12 +26,13 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Optional
 
-from sqlalchemy import func
+from sqlalchemy import and_, func
 
 from models.common import (
     MONEY_TOLERANCE,
     CreditNoteItem,
     Customer,
+    CustomerOrder,
     CustomerOrderItem,
     DebitNoteItem,
     Invoice,
@@ -82,6 +83,18 @@ class ReceivableItem:
 def cutoff_for(as_of: date) -> datetime:
     """Exclusive upper bound: the start of the day after `as_of`."""
     return datetime.combine(as_of + timedelta(days=1), time.min)
+
+
+def invoice_is_live():
+    """The invoice and the order behind it both still exist. Deleting an order
+    did not delete its invoice until 2026-07-16 (7735872), so checking the
+    invoice alone counts orders the business deleted: 9 such invoices were 38%
+    of one company's receivables. Customer balances and the dashboards skip
+    deleted orders too."""
+    return and_(
+        Invoice.is_deleted.is_(False),
+        Invoice.customer_order.has(CustomerOrder.is_deleted.is_(False)),
+    )
 
 
 def customer_display_name(c) -> str:
@@ -138,7 +151,7 @@ def load_items(uow, as_of: date, customer_uuids: Optional[set[str]] = None) -> l
 
     inv_q = s.query(Invoice).filter(
         Invoice.account_uuid == acct,
-        Invoice.is_deleted.is_(False),
+        invoice_is_live(),
         Invoice.created_at < cutoff,
     )
     if customer_uuids is not None:
@@ -306,7 +319,7 @@ def last_payment_dates(uow, as_of: date) -> dict[str, datetime]:
         .filter(
             Invoice.account_uuid == acct,
             Payment.account_uuid == acct,
-            Invoice.is_deleted.is_(False),
+            invoice_is_live(),
             Payment.is_deleted.is_(False),
             Payment.created_at < cutoff,
         )

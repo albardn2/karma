@@ -20,6 +20,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Optional
 
 from app.domains.inventory.domain import InventoryDomain
+from app.domains.reporting.receivables import invoice_is_live
 from app.domains.reporting.reports import _Money, _col, _iso, _r, build_sales_summary
 from app.dto.common_enums import Currency
 from app.dto.material import MaterialType
@@ -211,7 +212,7 @@ def build_sku_cost_history(uow, *, material_uuid: str, target: Currency, months:
             Invoice.account_uuid == uow.account_uuid,
             CustomerOrderItem.account_uuid == uow.account_uuid,
             InvoiceItem.is_deleted.is_(False),
-            Invoice.is_deleted.is_(False),
+            invoice_is_live(),
             CustomerOrderItem.material_uuid == m.uuid,
             Invoice.created_at >= datetime.combine(start, time.min),
         )
