@@ -77,6 +77,7 @@ const ENUM_AR: Record<string, string> = {
   travel: 'سفر',
   meals: 'وجبات',
   employee_salaries: 'رواتب الموظفين',
+  fuel: 'وقود',
   other: 'أخرى',
   // units of measure (UnitOfMeasure)
   kg: 'كغ',
