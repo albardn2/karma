@@ -3,7 +3,7 @@
 export const en: Record<string, string> = {
   'nav.dashboard': 'Dashboard',
   'nav.home': 'Home',
-  'nav.dashboards': 'Dashboards',
+  'nav.dashboards': 'Reporting and Analytics',
   'nav.accounts': 'Accounts',
   'nav.customers': 'Customers',
   'nav.vendors': 'Vendors',
@@ -47,7 +47,7 @@ export const en: Record<string, string> = {
 export const ar: Record<string, string> = {
   'nav.dashboard': 'لوحة التحكم',
   'nav.home': 'الرئيسية',
-  'nav.dashboards': 'لوحات المعلومات',
+  'nav.dashboards': 'التقارير والتحليلات',
   'nav.accounts': 'حسابات الشركات',
   'nav.customers': 'العملاء',
   'nav.vendors': 'المورّدون',

@@ -139,3 +139,23 @@
     color: transparent;
   }
 }
+
+/* Reporting & Analytics PDF export (pages/Report.tsx): the browser's print
+   dialog prints only the report's print view, a portal on <body>, and hides the
+   app around it. Off screen, the print view never shows. */
+.report-print-view { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  body.printing-report > *:not(.report-print-view) { display: none !important; }
+  body.printing-report .report-print-view { display: block; font-size: 9pt; color: #111; }
+  .report-print-view h1 { font-size: 15pt; font-weight: 700; margin-bottom: 2mm; }
+  .report-print-view .report-print-meta { color: #444; margin-bottom: 1mm; }
+  .report-print-view table { margin-top: 4mm; }
+  .report-print-view th { background: #1e3a5f !important; color: #fff !important; padding: 1.5mm 2mm; border: none; }
+  .report-print-view td { padding: 1mm 2mm; border-bottom: 1px solid #ddd; }
+  .report-print-view tfoot td { background: #e8edf4 !important; border-top: 2px solid #1e3a5f; }
+  .report-print-view thead { display: table-header-group; }
+  .report-print-view tr { break-inside: avoid; }
+  .report-print-view .report-print-notes { margin-top: 4mm; color: #555; font-size: 8pt; }
+  body.printing-report * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

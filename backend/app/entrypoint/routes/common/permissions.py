@@ -117,7 +117,7 @@ METHOD_ACTIONS = {
 # every resource blueprint that can be granted per-CRUD (all registered
 # blueprints except `auth` — user management stays admin-only)
 RESOURCES = [
-    "attendance", "credit_note_item", "customer", "customer_order", "customer_order_item",
+    "attendance", "balance_sheet_snapshot", "credit_note_item", "customer", "customer_order", "customer_order_item",
     "dashboard", "debit_note_item", "employee", "exchange_rate", "expense",
     "financial_account", "fixed_asset", "inventory", "inventory_event",
     "invoice", "invoice_item", "invoice_template", "location", "material", "payment", "payout",
@@ -220,6 +220,19 @@ DASHBOARD_CATALOG = [
     # money. Granted like `new-customers`: a sales role would need the
     # `dashboard` module before a grant here could reach it (note below).
     {"id": "tag-funnels", "title_key": "dashboards.tagFunnels", "order": 17},
+    # Reporting & Analytics: tabular reports with filters and Excel/PDF export
+    # (dashboard/reports.py). Receivables carry every customer's debt, so they
+    # go to the money roles only.
+    {"id": "aging-receivables", "title_key": "reports.agingReceivables", "order": 18},
+    {"id": "customer-balances", "title_key": "reports.customerBalances", "order": 19},
+    {"id": "open-receivables", "title_key": "reports.openReceivables", "order": 20},
+    {"id": "sales-summary", "title_key": "reports.salesSummary", "order": 21},
+    # Unit cost and margin per product SKU: cost data, so the money roles only
+    {"id": "sku-cost-margin", "title_key": "reports.skuCostMargin", "order": 22},
+    # the company's whole financial position: money roles only
+    {"id": "balance-sheet", "title_key": "reports.balanceSheet", "order": 23},
+    # profit and loss: cost and payroll data, money roles only
+    {"id": "income-statement", "title_key": "reports.incomeStatement", "order": 24},
 ]
 DASHBOARD_IDS = {d["id"] for d in DASHBOARD_CATALOG}
 _DASHBOARD_ORDER = {d["id"]: d["order"] for d in DASHBOARD_CATALOG}
@@ -230,8 +243,8 @@ _DASHBOARD_ORDER = {d["id"]: d["order"] for d in DASHBOARD_CATALOG}
 # today that is accountant + operation_manager; granting a dashboard to another
 # role presupposes granting it the module too.
 DASHBOARD_DEFAULTS = {
-    "operation_manager": ["business-overview", "profitability", "material-profitability", "revenue-over-time", "customer-orders", "new-customers", "materials-sold", "trip-stops", "sales-performance", "field-ops", "spend", "inventory-health", "tag-funnels"],
-    "accountant": ["business-overview", "profitability", "material-profitability", "revenue-over-time", "customer-orders", "new-customers", "materials-sold", "spend"],
+    "operation_manager": ["business-overview", "profitability", "material-profitability", "revenue-over-time", "customer-orders", "new-customers", "materials-sold", "trip-stops", "sales-performance", "field-ops", "spend", "inventory-health", "tag-funnels", "aging-receivables", "customer-balances", "open-receivables", "sales-summary", "sku-cost-margin", "balance-sheet", "income-statement"],
+    "accountant": ["business-overview", "profitability", "material-profitability", "revenue-over-time", "customer-orders", "new-customers", "materials-sold", "spend", "aging-receivables", "customer-balances", "open-receivables", "sales-summary", "sku-cost-margin", "balance-sheet", "income-statement"],
     "sales_manager": ["business-overview", "revenue-over-time", "customer-orders", "new-customers", "materials-sold", "trip-stops", "my-revenue", "my-materials-sold", "my-new-customers", "my-trip-stops", "sales-performance", "field-ops"],
     "sales": ["my-revenue", "my-materials-sold", "my-new-customers", "my-trip-stops", "sales-performance", "field-ops"],
     "sales_associate": ["my-revenue", "my-materials-sold", "my-new-customers", "my-trip-stops", "sales-performance", "field-ops"],
@@ -375,9 +388,13 @@ def differs_from_role(permissions: dict | None, permission_scope: str | None) ->
         return False
 
     def canonical(p):
+        endpoints = dict(p.get("endpoints") or {})
+        # not mentioned is not the same as unticked: see endpoint_allowed
+        if "balance_sheet_snapshot" not in endpoints and "read" in (endpoints.get("dashboard") or []):
+            endpoints["balance_sheet_snapshot"] = list(ACTIONS)
         return (
             set(p.get("modules") or []),
-            {r: set(a) for r, a in (p.get("endpoints") or {}).items() if a},
+            {r: set(a) for r, a in endpoints.items() if a},
             set(p.get("own_only") or []),
         )
 
@@ -414,6 +431,14 @@ def endpoint_allowed(permissions: dict, blueprint: str, method: str) -> bool:
     endpoints = permissions.get("endpoints") or {}
     if action in (endpoints.get(blueprint) or []):
         return True
+    if blueprint == "balance_sheet_snapshot" and blueprint not in endpoints:
+        # A permissions object saved before this resource existed (an account
+        # feature cap, a Super Admin role override, a per-user checklist) does
+        # not mention it, and would lock out saving a balance sheet the same
+        # user can read. Until it is set explicitly it follows the `dashboard`
+        # read grant; the route still requires a money role and the
+        # balance-sheet report assignment.
+        return "read" in (endpoints.get("dashboard") or [])
     return (
         action == "read"
         and blueprint in WORKFLOW_EXECUTION_READ_DEPENDENCIES
