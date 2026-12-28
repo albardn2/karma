@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -23,6 +24,10 @@ const buildFixedAssetSchema = (t: (key: string) => string) =>
     material_uuid: z.string().optional(),
     quantity: z.string().optional(),
     price_per_unit: z.string().optional(),
+    currency: z.string().optional(),
+  }).refine((d) => !!d.purchase_order_item_uuid || !!d.currency, {
+    message: t('fixedAssets.currencyRequired'),
+    path: ['currency'],
   });
 
 type FixedAssetFormData = z.infer<ReturnType<typeof buildFixedAssetSchema>>;
@@ -44,8 +49,16 @@ export function AddFixedAssetDialog() {
       material_uuid: "",
       quantity: "",
       price_per_unit: "",
+      currency: "",
     },
   });
+
+  const { data: currenciesData } = useQuery({
+    queryKey: ["/payment/currencies"],
+    queryFn: async () => apiRequest("/payment/currencies"),
+    enabled: isOpen,
+  });
+  const currencies: string[] = currenciesData || ["USD", "SYP"];
 
   const createFixedAssetMutation = useMutation({
     mutationFn: async (data: FixedAssetFormData) => {
@@ -58,6 +71,7 @@ export function AddFixedAssetDialog() {
         material_uuid: data.material_uuid || null,
         quantity: data.quantity ? parseFloat(data.quantity) : null,
         price_per_unit: data.price_per_unit ? parseFloat(data.price_per_unit) : null,
+        currency: data.currency || null,
       };
 
       return await apiRequest("/fixed-asset/", { method: "POST", body: payload });
@@ -209,6 +223,31 @@ export function AddFixedAssetDialog() {
                 )}
               />
             </div>
+
+            <FormField
+              control={form.control}
+              name="currency"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('common.currency')}</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder={t('fixedAssets.selectCurrency')} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {currencies.map((currency) => (
+                        <SelectItem key={currency} value={currency}>
+                          {currency}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}

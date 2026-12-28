@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { 
   ArrowLeft, 
@@ -46,6 +47,7 @@ interface FixedAsset {
   price_per_unit: number;
   total_price: number;
   current_value: number;
+  currency: string;
   unit: string;
   created_by_uuid?: string;
   created_at: string;
@@ -67,7 +69,15 @@ export default function FixedAssetDetail() {
     annual_depreciation_rate: "",
     quantity: "",
     price_per_unit: "",
+    currency: "",
   });
+
+  const { data: currenciesData } = useQuery({
+    queryKey: ["/payment/currencies"],
+    queryFn: async () => apiRequest("/payment/currencies"),
+    enabled: isEditing,
+  });
+  const currencies: string[] = currenciesData || ["USD", "SYP"];
 
   // Fetch fixed asset data
   const { data: fixedAsset, isLoading, error } = useQuery<FixedAsset>({
@@ -83,6 +93,7 @@ export default function FixedAssetDetail() {
         annual_depreciation_rate: data.annual_depreciation_rate.toString(),
         quantity: data.quantity.toString(),
         price_per_unit: data.price_per_unit.toString(),
+        currency: data.currency,
       });
       
       return data;
@@ -100,6 +111,8 @@ export default function FixedAssetDetail() {
         annual_depreciation_rate: parseFloat(data.annual_depreciation_rate),
         quantity: parseFloat(data.quantity),
         price_per_unit: parseFloat(data.price_per_unit),
+        // The currency of an asset bought on a purchase order follows that order.
+        ...(fixedAsset?.purchase_order_item_uuid ? {} : { currency: data.currency }),
       };
 
       return await apiRequest(`/fixed-asset/${uuid}`, { method: "PUT", body: payload });
@@ -165,6 +178,7 @@ export default function FixedAssetDetail() {
         annual_depreciation_rate: fixedAsset.annual_depreciation_rate.toString(),
         quantity: fixedAsset.quantity.toString(),
         price_per_unit: fixedAsset.price_per_unit.toString(),
+        currency: fixedAsset.currency,
       });
     }
     setIsEditing(false);
@@ -369,7 +383,7 @@ export default function FixedAssetDetail() {
                 <label className="font-medium">{t('fixedAssets.currentValue')}</label>
                 <div className="md:col-span-2 flex items-center gap-2">
                   <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-                    ${fixedAsset.current_value.toLocaleString()}
+                    {fixedAsset.current_value.toLocaleString()} {fixedAsset.currency}
                   </Badge>
                   <Button
                     variant="ghost"
@@ -381,11 +395,44 @@ export default function FixedAssetDetail() {
                 </div>
               </div>
 
+              {/* Currency */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                <label className="font-medium">{t('common.currency')}</label>
+                <div className="md:col-span-2 flex items-center gap-2">
+                  {isEditing && !fixedAsset.purchase_order_item_uuid ? (
+                    <Select
+                      value={editData.currency}
+                      onValueChange={(value) => setEditData({ ...editData, currency: value })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={t('fixedAssets.selectCurrency')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {currencies.map((currency) => (
+                          <SelectItem key={currency} value={currency}>
+                            {currency}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <span className="flex-1">
+                      {fixedAsset.currency}
+                      {isEditing && (
+                        <span className="ms-2 text-sm text-muted-foreground">
+                          {t('fixedAssets.currencyFromPurchaseOrder')}
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </div>
+              </div>
+
               {/* Total Price */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
                 <label className="font-medium">{t('fixedAssets.totalPurchasePrice')}</label>
                 <div className="md:col-span-2 flex items-center gap-2">
-                  <span className="flex-1">${fixedAsset.total_price.toLocaleString()}</span>
+                  <span className="flex-1">{fixedAsset.total_price.toLocaleString()} {fixedAsset.currency}</span>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -410,7 +457,7 @@ export default function FixedAssetDetail() {
                     />
                   ) : (
                     <>
-                      <span className="flex-1">${fixedAsset.price_per_unit.toLocaleString()}</span>
+                      <span className="flex-1">{fixedAsset.price_per_unit.toLocaleString()} {fixedAsset.currency}</span>
                       <Button
                         variant="ghost"
                         size="sm"

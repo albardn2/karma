@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, List
 from app.dto.utc_datetime import CalendarDay, UtcDateTime
+from app.dto.common_enums import Currency
 
 class FixedAssetBase(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -13,6 +14,8 @@ class FixedAssetBase(BaseModel):
     material_uuid:                Optional[str] = None
     quantity:                     Optional[float] = None
     price_per_unit:              Optional[float] = None
+    # Required when entered by hand; taken from the purchase order item otherwise.
+    currency:                     Optional[Currency] = None
 
 
 
@@ -20,6 +23,10 @@ class FixedAssetCreate(FixedAssetBase):
     model_config = ConfigDict(extra="forbid")
     """Fields required to create a new fixed asset."""
     created_by_uuid: Optional[str] = None
+    # A negative rate, price or quantity would make the value grow or start below zero.
+    annual_depreciation_rate:     float = Field(..., ge=0)
+    quantity:                     Optional[float] = Field(None, gt=0)
+    price_per_unit:               Optional[float] = Field(None, ge=0)
 
 class FixedAssetUpdate(BaseModel):
     """All fields optional for partial updates."""
@@ -28,9 +35,10 @@ class FixedAssetUpdate(BaseModel):
     name:                         Optional[str]     = None
     description:                  Optional[str]     = None
     purchase_date:                Optional[CalendarDay] = None
-    annual_depreciation_rate:     Optional[float]   = None
-    quantity:                     Optional[float]   = None
-    price_per_unit:              Optional[float]   = None
+    annual_depreciation_rate:     Optional[float]   = Field(None, ge=0)
+    quantity:                     Optional[float]   = Field(None, gt=0)
+    price_per_unit:              Optional[float]   = Field(None, ge=0)
+    currency:                     Optional[Currency] = None
 
 class FixedAssetRead(FixedAssetBase):
     model_config = ConfigDict(from_attributes=True,extra="forbid")
@@ -41,6 +49,7 @@ class FixedAssetRead(FixedAssetBase):
     unit:           str
     quantity:        float
     price_per_unit: float
+    currency:       str
     total_price:   float
     current_value: float
 
