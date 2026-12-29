@@ -149,6 +149,29 @@ def list_inventories():
         ).model_dump(mode='json')
     return jsonify(result), 200
 
+@inventory_blueprint.route('/summary', methods=['GET'])
+@jwt_required()
+@scopes_required(PermissionScope.ADMIN.value,
+                 PermissionScope.SUPER_ADMIN.value,
+                 PermissionScope.ACCOUNTANT.value,
+                 PermissionScope.OPERATION_MANAGER.value,
+                 PermissionScope.OPERATOR.value,
+                 PermissionScope.SALES.value,
+                 PermissionScope.DRIVER.value)
+def inventory_summary():
+    """Stock by material: totals per material, its lots nested in FIFO order."""
+    from app.domains.inventory.summary import material_summary
+    from app.dto.inventory import InventorySummaryParams
+
+    params = InventorySummaryParams(**request.args)
+    with SqlAlchemyUnitOfWork() as uow:
+        page, rates_ingested = material_summary(uow, params)
+        result = page.model_dump(mode='json')
+        # rates pulled on the spot for missing days should outlive this read
+        if rates_ingested:
+            uow.commit()
+    return jsonify(result), 200
+
 @inventory_blueprint.route('/manual-add', methods=['POST'])
 @jwt_required()
 @scopes_required(PermissionScope.ADMIN.value,
