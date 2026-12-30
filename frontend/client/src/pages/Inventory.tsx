@@ -120,7 +120,9 @@ export default function Inventory() {
   const warehouses = warehousesData?.warehouses ?? [];
 
   const { data, isLoading, error } = useQuery<SummaryPage>({
-    queryKey: ["/inventory/summary", { materialType, search, warehouse, stock, sort, page, costCurrency }],
+    // keyed under "/inventory/" on purpose: adding, editing or deleting a lot
+    // refreshes everything under that prefix
+    queryKey: ["/inventory/", "summary", { materialType, search, warehouse, stock, sort, page, costCurrency }],
     queryFn: () => {
       const params = new URLSearchParams({
         page: String(page),
