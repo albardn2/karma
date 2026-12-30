@@ -8,60 +8,68 @@ import { CostCurrencyToggle, CostCcy } from '@/components/CostCurrencyToggle';
 import { FilterChip, ScrollingChipRow } from '@/components/FilterChips';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { apiCall, isOk } from '@/utils/api';
-import { daysUntilPlain, plainDate } from '@/utils/date';
 import { money } from '@/utils/money';
 
-interface InventoryLot {
+interface SummaryLot {
   uuid: string;
-  lot_id: string;
-  material_name?: string | null;
-  unit?: string | null;
+  lot_id: string | null;
   current_quantity: number;
   original_quantity: number;
-  expiration_date?: string | null;
   is_active: boolean;
-  warehouse_uuid?: string | null;
   /** derived server-side, already converted into the requested reporting currency */
   cost_per_unit?: number | null;
-  cost_currency?: string | null;
+  value?: number | null;
+  /** the lot sales and production draw from next (FIFO across every warehouse) */
+  is_next_out: boolean;
 }
 
-/** A lot at or below zero is the thing a warehouse keeper needs to see first. */
-const isDepleted = (lot: InventoryLot) => Number(lot.current_quantity ?? 0) <= 0;
+interface MaterialSummary {
+  material_uuid: string;
+  material_name: string;
+  sku?: string | null;
+  material_type?: string | null;
+  unit?: string | null;
+  on_hand: number;
+  lots_in_stock: number;
+  value?: number | null;
+  value_partial: boolean;
+  lots: SummaryLot[];
+}
+
+const EPS = 1e-9;
 
 /**
- * Whether a lot is past its expiry, or close enough to matter.
- *
- * Compared date-only, on the calendar day as stored: a lot that expires today reads
- * as expiring today rather than flipping on the hour or zone the timestamp carries.
+ * One colour per material type, on the card's leading edge and its badge, so raw
+ * materials and finished goods can be told apart while scrolling the full list.
  */
-const EXPIRY_SOON_DAYS = 30;
-function expiryState(iso?: string | null): 'none' | 'soon' | 'expired' {
-  const days = daysUntilPlain(iso);
-  if (days == null) return 'none';
-  if (days < 0) return 'expired';
-  return days <= EXPIRY_SOON_DAYS ? 'soon' : 'none';
-}
+const TYPE_COLORS: Record<string, { edge: string; bg: string; fg: string }> = {
+  raw_material: { edge: '#f59e0b', bg: '#fef3c7', fg: '#92400e' },
+  prepared: { edge: '#0ea5e9', bg: '#e0f2fe', fg: '#075985' },
+  product: { edge: '#10b981', bg: '#d1fae5', fg: '#065f46' },
+};
+const OTHER_TYPE = { edge: '#cbd5e1', bg: '#f1f5f9', fg: '#334155' };
+
+const qty = (n: number) => (Number.isInteger(n) ? String(n) : Number(n).toFixed(2));
 
 /**
- * Stock on hand, by lot.
+ * Stock on hand, one card per material with its lots folded inside.
  *
- * This is the module `warehouse_keeper` actually has permissions for — that role
- * had a preset granting stock and nothing in the app to use it with, so its menu
- * was empty. This is its first real screen.
+ * The lot-per-card list made a material with six lots six cards spread over pages,
+ * so nobody could say how much of it there was. Now the card carries the total, and
+ * the lots open underneath in the order stock leaves them (oldest first).
  *
- * Quantity is shown against the original rather than alone, because "40 kg" means
- * something different on a lot that started at 50 than on one that started at
- * 1,000, and a keeper deciding whether to reorder needs the second number.
+ * This is also the module `warehouse_keeper` has permissions for, so it stays the
+ * keeper's screen too: tap a lot to open it, as before.
  */
 export default function InventoryScreen() {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, te } = useLanguage();
   const [ccy, setCcy] = useState<CostCcy>('USD');
   const [wh, setWh] = useState('');
   const [warehouses, setWarehouses] = useState<Array<{ uuid: string; name: string }>>([]);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [showEmpty, setShowEmpty] = useState<Set<string>>(new Set());
 
-  // neither list route returns a warehouse name — only its uuid — so resolve them once
   useEffect(() => {
     (async () => {
       const res = await apiCall<{ warehouses: Array<{ uuid: string; name: string }> }>(
@@ -70,10 +78,6 @@ export default function InventoryScreen() {
       if (isOk(res.status)) setWarehouses(res.data?.warehouses ?? []);
     })();
   }, []);
-  const whName = useMemo(
-    () => Object.fromEntries(warehouses.map((w) => [w.uuid, w.name])),
-    [warehouses],
-  );
 
   // memoised: ModuleListScreen dep-tracks `params` by identity, so a fresh literal
   // each render would re-fetch forever
@@ -82,16 +86,77 @@ export default function InventoryScreen() {
     [ccy, wh],
   );
 
-  const qty = (n: number) => (Number.isInteger(n) ? String(n) : Number(n).toFixed(2));
+  const flip = (set: React.Dispatch<React.SetStateAction<Set<string>>>, id: string) =>
+    set((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const typeLabel = (type?: string | null) =>
+    type && TYPE_COLORS[type] ? t(`inventory.kind.${type}`) : te(type);
+
+  const renderLot = (l: SummaryLot, unit?: string | null) => {
+    const empty = Math.abs(l.current_quantity) < EPS;
+    const negative = l.current_quantity < -EPS;
+    return (
+      <TouchableOpacity
+        key={l.uuid}
+        style={styles.lot}
+        activeOpacity={0.7}
+        onPress={() => router.push(`/inventory/${l.uuid}`)}
+        testID={`lot-${l.uuid}`}
+      >
+        <View style={styles.lotTop}>
+          <ThemedText style={[styles.lotId, empty && styles.muted]} numberOfLines={1}>
+            {/* isolated left-to-right: a dashed lot number is reordered in Arabic */}
+            {`\u2066${l.lot_id || '—'}\u2069`}
+          </ThemedText>
+          <ThemedText style={[styles.lotQty, negative && styles.qtyNegative, empty && styles.muted]}>
+            {qty(l.current_quantity)}
+            {unit ? ` ${unit}` : ''}
+            <ThemedText style={styles.ofOriginal}>
+              {' '}
+              {t('inventory.ofOriginal', { original: qty(l.original_quantity) })}
+            </ThemedText>
+          </ThemedText>
+        </View>
+        <View style={styles.lotBottom}>
+          <View style={styles.badges}>
+            {l.is_next_out && (
+              <ThemedText style={[styles.badge, styles.badgeNext]}>{t('inventory.nextOut')}</ThemedText>
+            )}
+            {negative && (
+              <ThemedText style={[styles.badge, styles.badgeRed]}>{t('inventory.negative')}</ThemedText>
+            )}
+            {!l.is_active && (
+              <ThemedText style={[styles.badge, styles.badgeGrey]}>{t('inventory.inactive')}</ThemedText>
+            )}
+          </View>
+        </View>
+        {!empty && (
+          /* `!= null`: a recorded cost of 0.00 is a fact, "not recorded" is a different one */
+          <ThemedText style={styles.costLine} numberOfLines={1}>
+            {l.cost_per_unit != null
+              ? `${money(l.cost_per_unit, ccy)}${unit ? `/${unit}` : ''} · ${t('inventory.valueOnHand')} ${money(l.value, ccy)}`
+              : t('inventory.costUnknown')}
+          </ThemedText>
+        )}
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <View style={styles.root}>
-      <ModuleListScreen<InventoryLot>
+      <ModuleListScreen<MaterialSummary>
         module="inventory"
         title={t('menu.inventory')}
-        endpoint="/inventory/"
-        itemsKey="inventories"
+        endpoint="/inventory/summary"
+        itemsKey="materials"
         params={params}
+        searchParam="search"
+        searchPlaceholder={t('inventory.searchMaterial')}
         onCreate={() => router.push('/inventory/add-stock')}
         header={
           <View style={styles.headerBlock}>
@@ -118,87 +183,80 @@ export default function InventoryScreen() {
           </View>
         }
         filters={[
-          // The only status filter the endpoint takes. material_name is on the row
-          // but is NOT a filter — passing it 422s the request, same trap as orders.
-          { id: 'active', label: t('inventory.active'), params: { is_active: 'true' } },
-          { id: 'inactive', label: t('inventory.inactive'), params: { is_active: 'false' } },
+          { id: 'product', label: t('inventory.typeTab.product'), params: { material_type: 'product' } },
+          { id: 'prepared', label: t('inventory.typeTab.prepared'), params: { material_type: 'prepared' } },
+          { id: 'raw', label: t('inventory.typeTab.raw_material'), params: { material_type: 'raw_material' } },
+          { id: 'out', label: t('inventory.outOfStock'), params: { in_stock: 'false' } },
         ]}
-        keyExtractor={(l) => l.uuid}
-        renderItem={(l) => {
-          const expiry = expiryState(l.expiration_date);
-          const depleted = isDepleted(l);
+        keyExtractor={(m) => m.material_uuid}
+        renderItem={(m) => {
+          const colors = (m.material_type && TYPE_COLORS[m.material_type]) || OTHER_TYPE;
+          const open = expanded.has(m.material_uuid);
+          const outOfStock = m.on_hand <= EPS;
+          const emptyCount = m.lots.filter((l) => Math.abs(l.current_quantity) < EPS).length;
+          const withEmpty = showEmpty.has(m.material_uuid);
+          const lots = withEmpty ? m.lots : m.lots.filter((l) => Math.abs(l.current_quantity) >= EPS);
           return (
-            <TouchableOpacity
-              style={styles.card}
-              activeOpacity={0.7}
-              onPress={() => router.push(`/inventory/${l.uuid}`)}
-              testID={`lot-${l.uuid}`}
-            >
-              <View style={styles.cardTop}>
-                <ThemedText style={styles.material} numberOfLines={1}>
-                  {l.material_name || t('inventory.unknownMaterial')}
-                </ThemedText>
-                <ThemedText style={[styles.qty, depleted && styles.qtyDepleted]}>
-                  {qty(l.current_quantity)}
-                  {l.unit ? ` ${l.unit}` : ''}
-                </ThemedText>
-              </View>
-
-              <View style={styles.cardBottom}>
-                <ThemedText style={styles.lot} numberOfLines={1}>
-                  {(l.warehouse_uuid && whName[l.warehouse_uuid]) ||
-                    t('materials.unknownWarehouse')}
-                </ThemedText>
-                <View style={styles.badges}>
-                  <ThemedText style={styles.ofOriginal}>
-                    {t('inventory.ofOriginal', { original: qty(l.original_quantity) })}
+            <View style={[styles.card, { borderStartColor: colors.edge }, outOfStock && styles.cardOut]}>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => flip(setExpanded, m.material_uuid)}
+                testID={`material-${m.material_uuid}`}
+                accessibilityState={{ expanded: open }}
+              >
+                <View style={styles.cardTop}>
+                  <View style={styles.titleCol}>
+                    <ThemedText style={styles.material} numberOfLines={1}>
+                      {m.material_name}
+                    </ThemedText>
+                    <View style={styles.typeRow}>
+                      <ThemedText style={[styles.badge, { backgroundColor: colors.bg, color: colors.fg }]}>
+                        {typeLabel(m.material_type)}
+                      </ThemedText>
+                      {outOfStock && (
+                        <ThemedText style={[styles.badge, styles.badgeGrey]}>{t('inventory.outOfStock')}</ThemedText>
+                      )}
+                    </View>
+                  </View>
+                  <ThemedText style={[styles.qty, m.on_hand < -EPS && styles.qtyNegative, outOfStock && styles.muted]}>
+                    {qty(m.on_hand)}
+                    {m.unit ? ` ${m.unit}` : ''}
                   </ThemedText>
-                  {depleted && (
-                    <ThemedText style={[styles.badge, styles.badgeDepleted]}>
-                      {t('inventory.depleted')}
-                    </ThemedText>
-                  )}
-                  {expiry === 'expired' && (
-                    <ThemedText style={[styles.badge, styles.badgeExpired]}>
-                      {t('inventory.expired')}
-                    </ThemedText>
-                  )}
-                  {expiry === 'soon' && (
-                    <ThemedText style={[styles.badge, styles.badgeSoon]}>
-                      {t('inventory.expiringSoon')}
-                    </ThemedText>
-                  )}
-                  {!l.is_active && (
-                    <ThemedText style={[styles.badge, styles.badgeInactive]}>
-                      {t('inventory.inactive')}
-                    </ThemedText>
-                  )}
                 </View>
-              </View>
 
-              {/* the cost line — the thing this list was missing. `!= null` because a
-                  recorded cost of 0.00 is a fact, and "not recorded" is a different one */}
-              <ThemedText style={styles.costLine} numberOfLines={1}>
-                {l.cost_per_unit != null
-                  ? `${money(l.cost_per_unit, l.cost_currency ?? ccy)}${l.unit ? `/${l.unit}` : ''}`
-                  : t('inventory.costUnknown')}
-                {l.cost_per_unit != null && Number(l.current_quantity) > 0
-                  ? ` · ${t('inventory.valueOnHand')} ${money(
-                      Number(l.cost_per_unit) * Number(l.current_quantity),
-                      l.cost_currency ?? ccy,
-                    )}`
-                  : ''}
-                {` · ${l.lot_id}`}
-              </ThemedText>
-
-              {l.expiration_date && expiry !== 'none' && (
-                <ThemedText style={styles.expiryLine}>
-                  {/* date-only column: split it, never parse — new Date() on a bare
-                      date is UTC midnight and reads a day early west of Greenwich */}
-                  {t('inventory.expires', { date: plainDate(l.expiration_date.slice(0, 10)) })}
+                <ThemedText style={styles.summaryLine} numberOfLines={1}>
+                  {t('inventory.lotsSummary', { lots: m.lots_in_stock })}
+                  {m.value != null
+                    ? ` · ${money(m.value, ccy)}${m.value_partial ? '*' : ''}`
+                    : m.lots_in_stock > 0
+                      ? ` · ${t('inventory.costUnknown')}`
+                      : ''}
                 </ThemedText>
+                <ThemedText style={styles.toggle}>
+                  {open ? t('inventory.hideLots') : t('inventory.showLots')}
+                </ThemedText>
+              </TouchableOpacity>
+
+              {open && (
+                <View style={styles.lots}>
+                  {lots.length === 0 ? (
+                    <ThemedText style={styles.noLots}>{t('inventory.noLotsWithStock')}</ThemedText>
+                  ) : (
+                    lots.map((l) => renderLot(l, m.unit))
+                  )}
+                  {emptyCount > 0 && (
+                    <TouchableOpacity onPress={() => flip(setShowEmpty, m.material_uuid)}>
+                      <ThemedText style={styles.toggle}>
+                        {withEmpty
+                          ? t('inventory.hideEmptyLots')
+                          : t('inventory.showEmptyLots', { count: emptyCount })}
+                      </ThemedText>
+                    </TouchableOpacity>
+                  )}
+                  {m.value_partial && <ThemedText style={styles.note}>{t('inventory.valuePartial')}</ThemedText>}
+                </View>
               )}
-            </TouchableOpacity>
+            </View>
           );
         }}
       />
@@ -210,10 +268,10 @@ export default function InventoryScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   headerBlock: { marginBottom: 8, gap: 4 },
-  costLine: { fontSize: 12, opacity: 0.55, marginTop: 6 },
   card: {
     backgroundColor: '#fff',
     borderRadius: 12,
+    borderStartWidth: 4,
     padding: 16,
     marginBottom: 12,
     shadowColor: '#000',
@@ -222,26 +280,33 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
-  cardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 8,
-  },
-  material: { flex: 1, fontSize: 16, fontWeight: '600', color: '#1f2937' },
-  qty: { fontSize: 16, fontWeight: '700', color: '#1f2937' },
-  qtyDepleted: { color: '#991b1b' },
-  cardBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  lot: { flex: 1, fontSize: 12, opacity: 0.5 },
-  ofOriginal: { fontSize: 12, opacity: 0.55 },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'flex-end' },
+  cardOut: { opacity: 0.75 },
+  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
+  titleCol: { flex: 1, gap: 6 },
+  typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  material: { fontSize: 16, fontWeight: '600', color: '#1f2937' },
+  qty: { fontSize: 18, fontWeight: '700', color: '#1f2937' },
+  qtyNegative: { color: '#991b1b' },
+  muted: { opacity: 0.5 },
+  summaryLine: { fontSize: 13, opacity: 0.65, marginTop: 10 },
+  toggle: { fontSize: 13, color: '#5469D4', fontWeight: '600', marginTop: 10 },
+  lots: { marginTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#e5e7eb' },
+  lot: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#f1f5f9' },
+  lotTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  lotId: { flex: 1, fontSize: 13, fontWeight: '600', color: '#374151' },
+  lotQty: { fontSize: 14, fontWeight: '700', color: '#1f2937' },
+  ofOriginal: { fontSize: 12, fontWeight: '400', opacity: 0.55 },
+  lotBottom: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
+  costLine: { fontSize: 12, opacity: 0.55, marginTop: 4 },
+  noLots: { fontSize: 13, opacity: 0.6, paddingVertical: 10 },
+  note: { fontSize: 12, color: '#92400e', marginTop: 8 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
   badge: {
     fontSize: 11,
     lineHeight: 15,
     fontWeight: '600',
     // a pill sized to its text: stretched to the row's height, Android draws it as an oval
-    alignSelf: 'center',
+    alignSelf: 'flex-start',
     includeFontPadding: false,
     textAlignVertical: 'center',
     paddingHorizontal: 8,
@@ -249,9 +314,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     overflow: 'hidden',
   },
-  badgeDepleted: { backgroundColor: '#fee2e2', color: '#991b1b' },
-  badgeExpired: { backgroundColor: '#fee2e2', color: '#991b1b' },
-  badgeSoon: { backgroundColor: '#fef3c7', color: '#92400e' },
-  badgeInactive: { backgroundColor: '#f3f4f6', color: '#4b5563' },
-  expiryLine: { fontSize: 12, opacity: 0.6, marginTop: 8 },
+  badgeNext: { backgroundColor: '#e0e7ff', color: '#3730a3' },
+  badgeRed: { backgroundColor: '#fee2e2', color: '#991b1b' },
+  badgeGrey: { backgroundColor: '#f3f4f6', color: '#4b5563' },
 });
