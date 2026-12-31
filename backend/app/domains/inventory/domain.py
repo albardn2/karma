@@ -77,6 +77,7 @@ class InventoryDomain:
             "rates": {},
             "backfill_attempted": False,
             "rates_ingested": False,
+            "estimated_lots": None,
         }
 
     @staticmethod
@@ -101,6 +102,14 @@ class InventoryDomain:
         inventory_dto.cost_per_unit = cost
         inventory_dto.total_original_cost = None if cost is None else cost * original_quantity
         inventory_dto.cost_currency = ctx["currency"]
+
+    @staticmethod
+    def estimated_lots(uow, ctx: dict) -> set:
+        """Lots whose cost rests on an unmeasured batch, read once per request."""
+        if ctx.get("estimated_lots") is None:
+            from app.domains.inventory.estimates import estimated_lot_uuids
+            ctx["estimated_lots"] = estimated_lot_uuids(uow)
+        return ctx["estimated_lots"]
 
     @staticmethod
     def _lot_cost_and_quantity(uow: SqlAlchemyUnitOfWork, inventory_uuid: str, ctx: dict):

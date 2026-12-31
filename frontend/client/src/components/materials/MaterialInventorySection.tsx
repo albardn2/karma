@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import {
   ResponsiveContainer,
   LineChart,
@@ -12,19 +12,10 @@ import {
 import { CircleSlash } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { apiRequest } from "@/lib/queryClient";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { toast } from "@/hooks/use-toast";
+import { useCan } from "@/hooks/use-can";
+import { WriteOffDialog } from "@/components/inventory/WriteOffDialog";
 import { CostCurrencyToggle, type CostCurrency } from "@/components/inventory/CostCurrencyToggle";
 
 interface SeriesEvent {
@@ -38,6 +29,7 @@ interface InventoryLot {
   warehouse_name?: string | null;
   current_quantity?: number | null;
   cost_per_unit?: number | null;
+  cost_is_estimated?: boolean;
   currency?: string | null;
   unit?: string | null;
   created_at?: string | null;
@@ -79,33 +71,8 @@ export function MaterialInventorySection({ materialUuid }: { materialUuid: strin
     });
   }, [summary]);
 
-  const queryClient = useQueryClient();
-  const [lotToZero, setLotToZero] = useState<InventoryLot | null>(null);
-
-  // The correcting quantity is worked out server-side from the lot's own
-  // events, so a stale page cannot overshoot; the client only names the lot.
-  const zeroOut = useMutation({
-    mutationFn: (lotUuid: string) =>
-      apiRequest(`/inventory/${lotUuid}/zero-out`, { method: "POST", body: {} }),
-    onSuccess: (res: any) => {
-      queryClient.invalidateQueries({ queryKey: ["/material/"] });
-      queryClient.invalidateQueries({ queryKey: ["/inventory/"] });
-      queryClient.invalidateQueries({ queryKey: ["/inventory-event/"] });
-      toast({
-        title: t("materials.lotZeroed"),
-        description: `${res?.lot_id ?? ""} · ${res?.previous_quantity ?? ""} → 0`,
-      });
-      setLotToZero(null);
-    },
-    onError: (e: any) => {
-      toast({
-        title: t("materials.zeroOutFailed"),
-        description: e?.message,
-        variant: "destructive",
-      });
-      setLotToZero(null);
-    },
-  });
+  const can = useCan();
+  const [lotToWriteOff, setLotToWriteOff] = useState<InventoryLot | null>(null);
 
   // lots come pre-filtered from the API: only lots with remaining stock
   const lots: InventoryLot[] = summary?.lots || [];
@@ -222,6 +189,11 @@ export function MaterialInventorySection({ materialUuid }: { materialUuid: strin
                         <td className="py-2 pe-4 text-gray-500">{l.unit || "—"}</td>
                         <td className="py-2 pe-4 text-end tabular-nums">
                           {l.cost_per_unit != null ? `${fmt(l.cost_per_unit)} ${l.currency || ""}` : "—"}
+                          {l.cost_is_estimated && (
+                            <div className="text-xs text-amber-700" title={t('batchOutput.costEstimatedHint')}>
+                              {t('batchOutput.costEstimated')}
+                            </div>
+                          )}
                         </td>
                         <td className="py-2 pe-4 text-end tabular-nums">
                           {l.cost_per_unit != null
@@ -231,17 +203,18 @@ export function MaterialInventorySection({ materialUuid }: { materialUuid: strin
                         <td className="py-2 pe-4 whitespace-nowrap">{fmtDate(l.created_at)}</td>
                         <td className="py-2 pe-4 whitespace-nowrap">{fmtDate(l.expiration_date)}</td>
                         <td className="py-2 whitespace-nowrap">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 gap-1 text-xs"
-                            onClick={() => setLotToZero(l)}
-                            disabled={zeroOut.isPending}
-                            data-testid={`zero-out-${l.uuid}`}
-                          >
-                            <CircleSlash className="h-3.5 w-3.5" />
-                            {t('materials.zeroOut')}
-                          </Button>
+                          {can("inventory", "create") && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 gap-1 text-xs"
+                              onClick={() => setLotToWriteOff(l)}
+                              data-testid={`write-off-${l.uuid}`}
+                            >
+                              <CircleSlash className="h-3.5 w-3.5" />
+                              {t('writeOff.action')}
+                            </Button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -249,30 +222,7 @@ export function MaterialInventorySection({ materialUuid }: { materialUuid: strin
                 </table>
               </div>
 
-              <AlertDialog open={!!lotToZero} onOpenChange={(o) => !o && setLotToZero(null)}>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t('materials.zeroOutConfirmTitle')}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t('materials.zeroOutConfirmBody', {
-                        lot: lotToZero?.lot_id || lotToZero?.uuid.slice(0, 8) || '',
-                        qty: fmt(lotToZero?.current_quantity || 0),
-                        unit: lotToZero?.unit || '',
-                      })}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={() => lotToZero && zeroOut.mutate(lotToZero.uuid)}
-                      disabled={zeroOut.isPending}
-                      data-testid="confirm-zero-out"
-                    >
-                      {t('materials.zeroOut')}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+              {lotToWriteOff && <WriteOffDialog lot={lotToWriteOff} onClose={() => setLotToWriteOff(null)} />}
 
               {/* weighted average cost of remaining stock */}
               <div className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm" data-testid="material-avg-cost">

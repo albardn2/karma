@@ -5863,189 +5863,6 @@
   ]
  },
  {
-  "action": "create",
-  "blueprint": "inventory_event",
-  "body_model": "InventoryEventCreate",
-  "body_schema": {
-   "$defs": {
-    "Currency": {
-     "enum": [
-      "USD",
-      "SYP"
-     ],
-     "title": "Currency",
-     "type": "string"
-    },
-    "InventoryEventType": {
-     "enum": [
-      "purchase_order",
-      "process",
-      "sale",
-      "transfer",
-      "return",
-      "adjustment",
-      "manual"
-     ],
-     "title": "InventoryEventType",
-     "type": "string"
-    }
-   },
-   "additionalProperties": false,
-   "description": "Fields required to create a new inventory event.",
-   "properties": {
-    "affect_original": {
-     "title": "Affect Original",
-     "type": "boolean"
-    },
-    "cost_per_unit": {
-     "anyOf": [
-      {
-       "type": "number"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Cost Per Unit"
-    },
-    "created_by_uuid": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Created By Uuid"
-    },
-    "credit_note_item_uuid": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Credit Note Item Uuid"
-    },
-    "currency": {
-     "anyOf": [
-      {
-       "$ref": "#/$defs/Currency"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null
-    },
-    "customer_order_item_uuid": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Customer Order Item Uuid"
-    },
-    "debit_note_item_uuid": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Debit Note Item Uuid"
-    },
-    "event_type": {
-     "$ref": "#/$defs/InventoryEventType"
-    },
-    "inventory_uuid": {
-     "title": "Inventory Uuid",
-     "type": "string"
-    },
-    "notes": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Notes"
-    },
-    "process_uuid": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Process Uuid"
-    },
-    "purchase_order_item_uuid": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Purchase Order Item Uuid"
-    },
-    "quantity": {
-     "title": "Quantity",
-     "type": "number"
-    }
-   },
-   "required": [
-    "inventory_uuid",
-    "event_type",
-    "quantity",
-    "affect_original"
-   ],
-   "title": "InventoryEventCreate",
-   "type": "object"
-  },
-  "doc": "Create a new inventory event.",
-  "endpoint": "inventory_event.create_inventory_event",
-  "is_read": false,
-  "method": "POST",
-  "name": "inventory_event__create_inventory_event",
-  "path": "/inventory-event/",
-  "path_params": [],
-  "query_args": [],
-  "query_model": null,
-  "query_schema": null,
-  "required_scopes": [
-   "admin",
-   "superuser",
-   "accountant",
-   "operation_manager",
-   "operator",
-   "sales",
-   "driver"
-  ]
- },
- {
   "action": "read",
   "blueprint": "inventory_event",
   "body_model": null,
@@ -6069,7 +5886,9 @@
       "transfer",
       "return",
       "adjustment",
-      "manual"
+      "manual",
+      "stock_count",
+      "write_off"
      ],
      "title": "InventoryEventType",
      "type": "string"
@@ -6255,131 +6074,6 @@
   ]
  },
  {
-  "action": "update",
-  "blueprint": "inventory_event",
-  "body_model": "InventoryEventUpdate",
-  "body_schema": {
-   "$defs": {
-    "Currency": {
-     "enum": [
-      "USD",
-      "SYP"
-     ],
-     "title": "Currency",
-     "type": "string"
-    }
-   },
-   "additionalProperties": false,
-   "properties": {
-    "affect_original": {
-     "anyOf": [
-      {
-       "type": "boolean"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Affect Original"
-    },
-    "cost_per_unit": {
-     "anyOf": [
-      {
-       "type": "number"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Cost Per Unit"
-    },
-    "currency": {
-     "anyOf": [
-      {
-       "$ref": "#/$defs/Currency"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null
-    },
-    "notes": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Notes"
-    },
-    "quantity": {
-     "anyOf": [
-      {
-       "exclusiveMinimum": 0,
-       "type": "number"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Quantity"
-    }
-   },
-   "title": "InventoryEventUpdate",
-   "type": "object"
-  },
-  "doc": "",
-  "endpoint": "inventory_event.update_inventory_event",
-  "is_read": false,
-  "method": "PUT",
-  "name": "inventory_event__update_inventory_event",
-  "path": "/inventory-event/<string:uuid>",
-  "path_params": [
-   "uuid"
-  ],
-  "query_args": [],
-  "query_model": null,
-  "query_schema": null,
-  "required_scopes": [
-   "admin",
-   "superuser",
-   "accountant",
-   "operation_manager",
-   "operator",
-   "sales",
-   "driver"
-  ]
- },
- {
-  "action": "delete",
-  "blueprint": "inventory_event",
-  "body_model": null,
-  "body_schema": null,
-  "doc": "",
-  "endpoint": "inventory_event.delete_inventory_event",
-  "is_read": false,
-  "method": "DELETE",
-  "name": "inventory_event__delete_inventory_event",
-  "path": "/inventory-event/<string:uuid>",
-  "path_params": [
-   "uuid"
-  ],
-  "query_args": [],
-  "query_model": null,
-  "query_schema": null,
-  "required_scopes": [
-   "admin",
-   "superuser"
-  ]
- },
- {
   "action": "read",
   "blueprint": "inventory_event",
   "body_model": null,
@@ -6487,10 +6181,7 @@
    "admin",
    "superuser",
    "accountant",
-   "operation_manager",
-   "operator",
-   "sales",
-   "driver"
+   "operation_manager"
   ]
  },
  {
@@ -6746,9 +6437,7 @@
    "superuser",
    "accountant",
    "operation_manager",
-   "operator",
-   "sales",
-   "driver"
+   "operator"
   ]
  },
  {
@@ -6776,9 +6465,49 @@
  {
   "action": "create",
   "blueprint": "inventory",
-  "body_model": null,
-  "body_schema": null,
-  "doc": "Write the lot's remaining quantity off to exactly zero.\n\nThe correcting quantity is computed HERE, from the lot's own events, rather\nthan taken from the caller: a page that loaded a minute ago may be showing a\nstale figure, and trusting it would leave the lot slightly off \u2014 or worse,\npush it the wrong side of zero. A negative lot is corrected upwards by the\nsame rule.\n\nRecorded as a manual event with affect_original=False, so the lot keeps its\noriginal received quantity for costing and only the current balance moves.",
+  "body_model": "InventoryWriteOff",
+  "body_schema": {
+   "$defs": {
+    "StockReason": {
+     "description": "Why stock was lost or found. Set on counts and write-offs only.",
+     "enum": [
+      "damaged",
+      "expired",
+      "sample_or_gift",
+      "failed_batch",
+      "theft_or_missing",
+      "entry_mistake",
+      "unknown"
+     ],
+     "title": "StockReason",
+     "type": "string"
+    }
+   },
+   "additionalProperties": false,
+   "properties": {
+    "notes": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Notes"
+    },
+    "reason": {
+     "$ref": "#/$defs/StockReason"
+    }
+   },
+   "required": [
+    "reason"
+   ],
+   "title": "InventoryWriteOff",
+   "type": "object"
+  },
+  "doc": "Write off what is left of a lot, with the reason it is gone.",
   "endpoint": "inventory.zero_out_inventory",
   "is_read": false,
   "method": "POST",
@@ -6794,8 +6523,7 @@
    "admin",
    "superuser",
    "accountant",
-   "operation_manager",
-   "operator"
+   "operation_manager"
   ]
  },
  {
@@ -6877,28 +6605,12 @@
    "description": "Create a lot AND its opening quantity in one atomic request. Quantity on\na lot only exists as inventory events, so a lot created without one is an\ninvisible empty lot.",
    "properties": {
     "cost_per_unit": {
-     "anyOf": [
-      {
-       "minimum": 0,
-       "type": "number"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null,
-     "title": "Cost Per Unit"
+     "minimum": 0,
+     "title": "Cost Per Unit",
+     "type": "number"
     },
     "currency": {
-     "anyOf": [
-      {
-       "$ref": "#/$defs/Currency"
-      },
-      {
-       "type": "null"
-      }
-     ],
-     "default": null
+     "$ref": "#/$defs/Currency"
     },
     "expiration_date": {
      "anyOf": [
@@ -6955,7 +6667,9 @@
    "required": [
     "material_uuid",
     "warehouse_uuid",
-    "quantity"
+    "quantity",
+    "cost_per_unit",
+    "currency"
    ],
    "title": "InventoryManualAdd",
    "type": "object"
@@ -6974,10 +6688,7 @@
    "admin",
    "superuser",
    "accountant",
-   "operation_manager",
-   "operator",
-   "sales",
-   "driver"
+   "operation_manager"
   ]
  },
  {
@@ -9356,6 +9067,14 @@
      "title": "InputsUsedItem",
      "type": "object"
     },
+    "OutputStatus": {
+     "enum": [
+      "estimated",
+      "final"
+     ],
+     "title": "OutputStatus",
+     "type": "string"
+    },
     "ProcessData": {
      "additionalProperties": false,
      "properties": {
@@ -9562,6 +9281,10 @@
      "default": null,
      "title": "Notes"
     },
+    "output_status": {
+     "$ref": "#/$defs/OutputStatus",
+     "default": "final"
+    },
     "type": {
      "$ref": "#/$defs/ProcessType"
     },
@@ -9618,6 +9341,14 @@
   "query_model": "ProcessListParams",
   "query_schema": {
    "$defs": {
+    "OutputStatus": {
+     "enum": [
+      "estimated",
+      "final"
+     ],
+     "title": "OutputStatus",
+     "type": "string"
+    },
     "ProcessType": {
      "description": "Enumeration for process types.",
      "enum": [
@@ -9659,6 +9390,17 @@
      ],
      "default": null,
      "title": "End Date"
+    },
+    "output_status": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/OutputStatus"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "page": {
      "default": 1,
@@ -17421,5 +17163,744 @@
   "query_model": null,
   "query_schema": null,
   "required_scopes": []
+ },
+ {
+  "action": "read",
+  "blueprint": "batch_output",
+  "body_model": null,
+  "body_schema": null,
+  "doc": "",
+  "endpoint": "batch_output.get_batch_output",
+  "is_read": true,
+  "method": "GET",
+  "name": "batch_output__get_batch_output",
+  "path": "/batch-output/<string:process_uuid>",
+  "path_params": [
+   "process_uuid"
+  ],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager"
+  ]
+ },
+ {
+  "action": "create",
+  "blueprint": "batch_output",
+  "body_model": "BatchOutputFinalize",
+  "body_schema": {
+   "$defs": {
+    "ActualOutput": {
+     "additionalProperties": false,
+     "description": "The measured output of one product: the total, or what is left of it now.",
+     "properties": {
+      "left_now": {
+       "anyOf": [
+        {
+         "minimum": 0,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Left Now"
+      },
+      "material_uuid": {
+       "title": "Material Uuid",
+       "type": "string"
+      },
+      "quantity": {
+       "anyOf": [
+        {
+         "exclusiveMinimum": 0,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Quantity"
+      }
+     },
+     "required": [
+      "material_uuid"
+     ],
+     "title": "ActualOutput",
+     "type": "object"
+    }
+   },
+   "additionalProperties": false,
+   "properties": {
+    "outputs": {
+     "items": {
+      "$ref": "#/$defs/ActualOutput"
+     },
+     "minItems": 1,
+     "title": "Outputs",
+     "type": "array"
+    }
+   },
+   "required": [
+    "outputs"
+   ],
+   "title": "BatchOutputFinalize",
+   "type": "object"
+  },
+  "doc": "",
+  "endpoint": "batch_output.finalize_batch_output",
+  "is_read": false,
+  "method": "POST",
+  "name": "batch_output__finalize_batch_output",
+  "path": "/batch-output/<string:process_uuid>/finalize",
+  "path_params": [
+   "process_uuid"
+  ],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager"
+  ]
+ },
+ {
+  "action": "create",
+  "blueprint": "batch_output",
+  "body_model": "BatchOutputFinalize",
+  "body_schema": {
+   "$defs": {
+    "ActualOutput": {
+     "additionalProperties": false,
+     "description": "The measured output of one product: the total, or what is left of it now.",
+     "properties": {
+      "left_now": {
+       "anyOf": [
+        {
+         "minimum": 0,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Left Now"
+      },
+      "material_uuid": {
+       "title": "Material Uuid",
+       "type": "string"
+      },
+      "quantity": {
+       "anyOf": [
+        {
+         "exclusiveMinimum": 0,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Quantity"
+      }
+     },
+     "required": [
+      "material_uuid"
+     ],
+     "title": "ActualOutput",
+     "type": "object"
+    }
+   },
+   "additionalProperties": false,
+   "properties": {
+    "outputs": {
+     "items": {
+      "$ref": "#/$defs/ActualOutput"
+     },
+     "minItems": 1,
+     "title": "Outputs",
+     "type": "array"
+    }
+   },
+   "required": [
+    "outputs"
+   ],
+   "title": "BatchOutputFinalize",
+   "type": "object"
+  },
+  "doc": "What finalizing would do. Writes nothing.",
+  "endpoint": "batch_output.preview_batch_output",
+  "is_read": false,
+  "method": "POST",
+  "name": "batch_output__preview_batch_output",
+  "path": "/batch-output/<string:process_uuid>/preview",
+  "path_params": [
+   "process_uuid"
+  ],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager"
+  ]
+ },
+ {
+  "action": "create",
+  "blueprint": "batch_output",
+  "body_model": null,
+  "body_schema": null,
+  "doc": "",
+  "endpoint": "batch_output.reopen_batch_output",
+  "is_read": false,
+  "method": "POST",
+  "name": "batch_output__reopen_batch_output",
+  "path": "/batch-output/<string:process_uuid>/reopen",
+  "path_params": [
+   "process_uuid"
+  ],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser"
+  ]
+ },
+ {
+  "action": "read",
+  "blueprint": "stock_count_posting",
+  "body_model": null,
+  "body_schema": null,
+  "doc": "",
+  "endpoint": "stock_count_posting.review_stock_count",
+  "is_read": true,
+  "method": "GET",
+  "name": "stock_count_posting__review_stock_count",
+  "path": "/stock-count-posting/<string:uuid>",
+  "path_params": [
+   "uuid"
+  ],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager",
+   "accountant"
+  ]
+ },
+ {
+  "action": "update",
+  "blueprint": "stock_count_posting",
+  "body_model": "ReviewEntries",
+  "body_schema": {
+   "$defs": {
+    "Currency": {
+     "enum": [
+      "USD",
+      "SYP"
+     ],
+     "title": "Currency",
+     "type": "string"
+    },
+    "ReviewEntry": {
+     "additionalProperties": false,
+     "properties": {
+      "cost_per_unit": {
+       "anyOf": [
+        {
+         "minimum": 0,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Cost Per Unit"
+      },
+      "currency": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/Currency"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
+      },
+      "is_skipped": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Is Skipped"
+      },
+      "line_uuid": {
+       "title": "Line Uuid",
+       "type": "string"
+      },
+      "reason": {
+       "anyOf": [
+        {
+         "$ref": "#/$defs/StockReason"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null
+      }
+     },
+     "required": [
+      "line_uuid"
+     ],
+     "title": "ReviewEntry",
+     "type": "object"
+    },
+    "StockReason": {
+     "description": "Why stock was lost or found. Set on counts and write-offs only.",
+     "enum": [
+      "damaged",
+      "expired",
+      "sample_or_gift",
+      "failed_batch",
+      "theft_or_missing",
+      "entry_mistake",
+      "unknown"
+     ],
+     "title": "StockReason",
+     "type": "string"
+    }
+   },
+   "additionalProperties": false,
+   "properties": {
+    "lines": {
+     "items": {
+      "$ref": "#/$defs/ReviewEntry"
+     },
+     "minItems": 1,
+     "title": "Lines",
+     "type": "array"
+    }
+   },
+   "required": [
+    "lines"
+   ],
+   "title": "ReviewEntries",
+   "type": "object"
+  },
+  "doc": "",
+  "endpoint": "stock_count_posting.annotate_stock_count",
+  "is_read": false,
+  "method": "PUT",
+  "name": "stock_count_posting__annotate_stock_count",
+  "path": "/stock-count-posting/<string:uuid>/lines",
+  "path_params": [
+   "uuid"
+  ],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager",
+   "accountant"
+  ]
+ },
+ {
+  "action": "create",
+  "blueprint": "stock_count_posting",
+  "body_model": null,
+  "body_schema": null,
+  "doc": "",
+  "endpoint": "stock_count_posting.post_stock_count",
+  "is_read": false,
+  "method": "POST",
+  "name": "stock_count_posting__post_stock_count",
+  "path": "/stock-count-posting/<string:uuid>/post",
+  "path_params": [
+   "uuid"
+  ],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager",
+   "accountant"
+  ]
+ },
+ {
+  "action": "create",
+  "blueprint": "stock_count_posting",
+  "body_model": null,
+  "body_schema": null,
+  "doc": "",
+  "endpoint": "stock_count_posting.reverse_stock_count",
+  "is_read": false,
+  "method": "POST",
+  "name": "stock_count_posting__reverse_stock_count",
+  "path": "/stock-count-posting/<string:uuid>/reverse",
+  "path_params": [
+   "uuid"
+  ],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager",
+   "accountant"
+  ]
+ },
+ {
+  "action": "create",
+  "blueprint": "stock_count",
+  "body_model": "StockCountCreate",
+  "body_schema": {
+   "additionalProperties": false,
+   "description": "Which materials to count: named ones, whole types, or (neither) every\nmaterial that has ever been stocked.",
+   "properties": {
+    "created_by_uuid": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Created By Uuid"
+    },
+    "material_types": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Material Types"
+    },
+    "material_uuids": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Material Uuids"
+    },
+    "notes": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Notes"
+    },
+    "warehouse_uuid": {
+     "title": "Warehouse Uuid",
+     "type": "string"
+    }
+   },
+   "required": [
+    "warehouse_uuid"
+   ],
+   "title": "StockCountCreate",
+   "type": "object"
+  },
+  "doc": "",
+  "endpoint": "stock_count.create_stock_count",
+  "is_read": false,
+  "method": "POST",
+  "name": "stock_count__create_stock_count",
+  "path": "/stock-count/",
+  "path_params": [],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager",
+   "accountant",
+   "operator",
+   "warehouse_keeper"
+  ]
+ },
+ {
+  "action": "read",
+  "blueprint": "stock_count",
+  "body_model": null,
+  "body_schema": null,
+  "doc": "",
+  "endpoint": "stock_count.list_stock_counts",
+  "is_read": true,
+  "method": "GET",
+  "name": "stock_count__list_stock_counts",
+  "path": "/stock-count/",
+  "path_params": [],
+  "query_args": [],
+  "query_model": "StockCountListParams",
+  "query_schema": {
+   "$defs": {
+    "StockCountStatus": {
+     "enum": [
+      "open",
+      "posted",
+      "reversed",
+      "cancelled"
+     ],
+     "title": "StockCountStatus",
+     "type": "string"
+    }
+   },
+   "additionalProperties": false,
+   "properties": {
+    "page": {
+     "default": 1,
+     "exclusiveMinimum": 0,
+     "title": "Page",
+     "type": "integer"
+    },
+    "per_page": {
+     "default": 20,
+     "exclusiveMinimum": 0,
+     "maximum": 100,
+     "title": "Per Page",
+     "type": "integer"
+    },
+    "status": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/StockCountStatus"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
+    },
+    "warehouse_uuid": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Warehouse Uuid"
+    }
+   },
+   "title": "StockCountListParams",
+   "type": "object"
+  },
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager",
+   "accountant",
+   "operator",
+   "warehouse_keeper"
+  ]
+ },
+ {
+  "action": "read",
+  "blueprint": "stock_count",
+  "body_model": null,
+  "body_schema": null,
+  "doc": "",
+  "endpoint": "stock_count.get_stock_count",
+  "is_read": true,
+  "method": "GET",
+  "name": "stock_count__get_stock_count",
+  "path": "/stock-count/<string:uuid>",
+  "path_params": [
+   "uuid"
+  ],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager",
+   "accountant",
+   "operator",
+   "warehouse_keeper"
+  ]
+ },
+ {
+  "action": "update",
+  "blueprint": "stock_count",
+  "body_model": null,
+  "body_schema": null,
+  "doc": "",
+  "endpoint": "stock_count.cancel_stock_count",
+  "is_read": false,
+  "method": "PUT",
+  "name": "stock_count__cancel_stock_count",
+  "path": "/stock-count/<string:uuid>/cancel",
+  "path_params": [
+   "uuid"
+  ],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager",
+   "accountant",
+   "operator",
+   "warehouse_keeper"
+  ]
+ },
+ {
+  "action": "update",
+  "blueprint": "stock_count",
+  "body_model": "CountEntries",
+  "body_schema": {
+   "$defs": {
+    "CountEntry": {
+     "additionalProperties": false,
+     "properties": {
+      "counted_quantity": {
+       "anyOf": [
+        {
+         "minimum": 0,
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Counted Quantity"
+      },
+      "line_uuid": {
+       "title": "Line Uuid",
+       "type": "string"
+      },
+      "notes": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Notes"
+      }
+     },
+     "required": [
+      "line_uuid",
+      "counted_quantity"
+     ],
+     "title": "CountEntry",
+     "type": "object"
+    }
+   },
+   "additionalProperties": false,
+   "properties": {
+    "lines": {
+     "items": {
+      "$ref": "#/$defs/CountEntry"
+     },
+     "minItems": 1,
+     "title": "Lines",
+     "type": "array"
+    }
+   },
+   "required": [
+    "lines"
+   ],
+   "title": "CountEntries",
+   "type": "object"
+  },
+  "doc": "",
+  "endpoint": "stock_count.enter_quantities",
+  "is_read": false,
+  "method": "PUT",
+  "name": "stock_count__enter_quantities",
+  "path": "/stock-count/<string:uuid>/lines",
+  "path_params": [
+   "uuid"
+  ],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager",
+   "accountant",
+   "operator",
+   "warehouse_keeper"
+  ]
+ },
+ {
+  "action": "read",
+  "blueprint": "stock_count",
+  "body_model": null,
+  "body_schema": null,
+  "doc": "Orders not yet delivered or received in the books. Dates and numbers\nonly: a warehouse keeper may not see customers.",
+  "endpoint": "stock_count.list_open_orders",
+  "is_read": true,
+  "method": "GET",
+  "name": "stock_count__list_open_orders",
+  "path": "/stock-count/open-orders",
+  "path_params": [],
+  "query_args": [],
+  "query_model": null,
+  "query_schema": null,
+  "required_scopes": [
+   "admin",
+   "superuser",
+   "operation_manager",
+   "accountant",
+   "operator",
+   "warehouse_keeper"
+  ]
  }
 ]

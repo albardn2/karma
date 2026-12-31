@@ -43,6 +43,7 @@ const ALL_MENU_ITEMS: MenuItem[] = [
   { id: 6, titleKey: 'menu.materials', icon: '🧱', section: 'materials', color: '#7c3aed', module: 'materials' },
   { id: 7, titleKey: 'menu.payments', icon: '💵', section: 'payments', color: '#16a34a', module: 'payments' },
   { id: 8, titleKey: 'menu.inventoryEvents', icon: '🔄', section: 'inventory_events', color: '#0284c7', module: 'inventory-events' },
+  { id: 27, titleKey: 'menu.stockCounts', icon: '✅', section: 'stock_counts', color: '#15803d', module: 'stock-counts' },
   { id: 9, titleKey: 'menu.vendors', icon: '🏭', section: 'vendors', color: '#b45309', module: 'vendors' },
   { id: 10, titleKey: 'menu.warehouses', icon: '🏬', section: 'warehouses', color: '#0f766e', module: 'warehouses' },
   { id: 11, titleKey: 'menu.employees', icon: '🧑‍🔧', section: 'employees', color: '#be185d', module: 'employees' },

@@ -1,7 +1,7 @@
-from pydantic import AliasChoices, AliasPath, BaseModel, ConfigDict, Field, model_validator
-from app.entrypoint.routes.common.errors import BadRequestError
+from pydantic import AliasChoices, AliasPath, BaseModel, ConfigDict, Field
 from typing import Literal, Optional, List
 from app.dto.utc_datetime import CalendarDay, UtcDateTime
+from app.dto.stock_reason import StockReason
 from app.dto.common_enums import UnitOfMeasure, Currency
 
 class InventoryBase(BaseModel):
@@ -41,15 +41,16 @@ class InventoryManualAdd(BaseModel):
     notes: Optional[str] = None
     lot_id: Optional[str] = None
     expiration_date: Optional[CalendarDay] = None
-    cost_per_unit: Optional[float] = Field(None, ge=0)
-    currency: Optional[Currency] = None
+    # Required: a lot of unknown cost drops out of every margin and stock value.
+    # 0 is allowed and means the goods were free.
+    cost_per_unit: float = Field(..., ge=0, allow_inf_nan=False)
+    currency: Currency
 
-    @model_validator(mode="after")
-    def check_cost_pair(self):
-        # the inventory-event validator rejects a cost without a currency
-        if (self.cost_per_unit is not None) and (self.currency is None):
-            raise BadRequestError("currency is required when cost_per_unit is set")
-        return self
+
+class InventoryWriteOff(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: StockReason
+    notes: Optional[str] = None
 
 
 class InventoryUpdate(BaseModel):
@@ -70,6 +71,8 @@ class InventoryRead(InventoryBase):
     # the currency cost_per_unit/total_original_cost are reported in — set by
     # enrichment, not stored; distinct from the (unused) lot `currency` column
     cost_currency: Optional[Currency] = None
+    # the cost comes from a batch whose output is not measured yet
+    cost_is_estimated: bool = False
     material_name: Optional[str] = Field(
         None,
         validation_alias=AliasChoices("material_name", AliasPath("material", "name")))
@@ -147,6 +150,8 @@ class InventorySummaryLot(BaseModel):
     # the lot that sales and production draw from next (oldest lot with stock,
     # across every warehouse, the same order get_fifo_inventories_for_material uses)
     is_next_out: bool = False
+    # the cost comes from a batch whose output is not measured yet
+    cost_is_estimated: bool = False
 
 
 class InventoryMaterialSummary(BaseModel):

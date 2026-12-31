@@ -15,7 +15,8 @@ import {
 import { Plus, ChevronLeft, ChevronRight, Factory, Package, ArrowRight } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ProcessFilters } from "@/components/processes/ProcessFilters";
-import { ProcessPage, ProcessType } from "@/types/process";
+import { OutputStatusBadge } from "@/components/processes/BatchOutputCard";
+import { OutputStatus, ProcessPage, ProcessType } from "@/types/process";
 import { apiRequest } from "@/lib/queryClient";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -27,6 +28,7 @@ export default function Processes() {
     start_date: "",
     end_date: "",
     created_by_uuid: "",
+    output_status: undefined as OutputStatus | undefined,
     per_page: 20,
   });
   const [page, setPage] = useState(1);
@@ -38,6 +40,7 @@ export default function Processes() {
     if (filters.start_date) params.append("start_date", filters.start_date);
     if (filters.end_date) params.append("end_date", filters.end_date);
     if (filters.created_by_uuid) params.append("created_by_uuid", filters.created_by_uuid);
+    if (filters.output_status) params.append("output_status", filters.output_status);
     params.append("page", page.toString());
     params.append("per_page", filters.per_page.toString());
     return params.toString();
@@ -173,6 +176,7 @@ export default function Processes() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>{t('common.type')}</TableHead>
+                      <TableHead>{t('batchOutput.statusLabel')}</TableHead>
                       <TableHead>{t('processes.inputs')}</TableHead>
                       <TableHead>{t('processes.outputs')}</TableHead>
                       <TableHead>{t('processes.created')}</TableHead>
@@ -191,6 +195,9 @@ export default function Processes() {
                           <Badge className={getProcessTypeColor(process.type)}>
                             {te(process.type)}
                           </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <OutputStatusBadge status={process.output_status} createdAt={process.created_at} />
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">

@@ -8,6 +8,8 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiCall, isOk, apiErrorText } from '@/utils/api';
 import { useApiQuery } from '@/hooks/useApiQuery';
+import { useHasEndpoint } from '@/hooks/useModuleAccess';
+import { WriteOffSheet } from '@/components/ReasonSheet';
 import { formatMonthDayTime, formatNumericDate, parseTs, plainDate } from '@/utils/date';
 import { money } from '@/utils/money';
 
@@ -22,6 +24,8 @@ interface Lot {
   cost_per_unit?: number | null;
   total_original_cost?: number | null;
   cost_currency?: string | null;
+  /** from a batch whose output is not final yet, so this cost will still move */
+  cost_is_estimated?: boolean;
   warehouse_uuid?: string | null;
   warehouse_name?: string | null;
   expiration_date?: string | null;
@@ -38,6 +42,7 @@ interface Movement {
   quantity: number;
   cost_per_unit?: number | null;
   currency?: string | null;
+  reason?: string | null;
   created_at: string;
 }
 
@@ -60,7 +65,7 @@ interface Movement {
  *
  * Deleting a lot is admin-only AND refused once it has any movement, which in practice
  * is every real lot. So the button appears only where it can succeed, and the refusal
- * points at zero-out, which keeps both the history and the cost.
+ * points at a write-off, which keeps both the history and the cost.
  */
 export default function LotDetailScreen() {
   const { uuid } = useLocalSearchParams<{ uuid: string }>();
@@ -68,13 +73,16 @@ export default function LotDetailScreen() {
   const { t, tef } = useLanguage();
   const { isAdmin } = useAuth();
   const [ccy, setCcy] = useState<CostCcy>('USD');
+  const [writingOff, setWritingOff] = useState<Lot | null>(null);
+  const canChangeStock = useHasEndpoint('inventory', 'create');
+  const canEdit = useHasEndpoint('inventory', 'update');
 
   const qty = (n?: number | null) =>
     n == null ? '—' : Number.isInteger(n) ? String(n) : Number(n).toFixed(2);
   const cost = (n?: number | null, c?: string | null) =>
     n == null ? t('inventory.costUnknown') : money(n, c ?? ccy);
 
-  // Cached and kept fresh (useApiQuery): edit, add-stock, zero-out or a sale
+  // Cached and kept fresh (useApiQuery): edit, add-stock, a write-off or a sale
   // anywhere shows here when this screen is next in view.
   //
   // this lot's own movements — inventory_uuid IS a real applied filter here, unlike
@@ -89,24 +97,6 @@ export default function LotDetailScreen() {
   const whName = lotQuery.data?.warehouse_name ?? null;
 
   const moveCount = (moves ?? []).length;
-
-  // the confirm is the detail screen's, worded by the action's confirmText: one
-  // dialog, not a generic one followed by this action's own
-  const zeroOut = async () => {
-    // the delta is computed server-side from the lot's own events, so a stale
-    // screen cannot overshoot, and a negative lot is corrected upward
-    const res = await apiCall(`/inventory/${uuid}/zero-out`, {
-      method: 'POST',
-      body: JSON.stringify({}),
-    });
-    // on success the write itself refreshes the lot and its movements
-    if (isOk(res.status)) return;
-    if (res.status === 400) {
-      Alert.alert(t('materials.zeroOut'), t('inventory.alreadyZero'));
-      return;
-    }
-    Alert.alert(t('materials.zeroOutFailed'), apiErrorText(res.error, t('form.tryAgain')));
-  };
 
   const remove = async () => {
     const res = await apiCall(`/inventory/${uuid}`, { method: 'DELETE' });
@@ -132,7 +122,10 @@ export default function LotDetailScreen() {
       [t('inventory.lotId'), l.lot_id],
       [t('inventory.current'), `${qty(l.current_quantity)}${l.unit ? ` ${l.unit}` : ''}`],
       [t('inventory.original'), `${qty(l.original_quantity)}${l.unit ? ` ${l.unit}` : ''}`],
-      [t('inventory.costPerUnit'), cost(l.cost_per_unit, l.cost_currency)],
+      [
+        t(l.cost_is_estimated ? 'batchOutput.costEstimated' : 'inventory.costPerUnit'),
+        cost(l.cost_per_unit, l.cost_currency),
+      ],
       [
         t('inventory.valueOnHand'),
         l.cost_per_unit != null && Number(l.current_quantity) > 0
@@ -150,8 +143,9 @@ export default function LotDetailScreen() {
 
   const actions: DetailAction<Lot>[] = [
     {
-      label: t('inventory.addStock'),
+      label: t('openingStock.add'),
       testID: 'lot-add-stock',
+      visible: () => canChangeStock,
       onPress: (l) =>
         router.push({
           pathname: '/inventory/add-stock',
@@ -166,6 +160,7 @@ export default function LotDetailScreen() {
     {
       label: t('detail.edit'),
       testID: 'lot-edit',
+      visible: () => canEdit,
       onPress: (l) =>
         router.push({
           pathname: '/inventory/edit',
@@ -181,13 +176,12 @@ export default function LotDetailScreen() {
         }),
     },
     {
-      label: t('materials.zeroOut'),
-      destructive: true,
-      testID: 'lot-zero-out',
-      confirmText: (l) => t('materials.zeroOutConfirm', { lot: l.lot_id }),
+      // not marked destructive: the sheet it opens is the confirm
+      label: t('writeOff.action'),
+      testID: 'lot-write-off',
       // `!== 0`, not `> 0`: the same call corrects a negative lot upward
-      visible: (l) => Number(l.current_quantity) !== 0,
-      onPress: zeroOut,
+      visible: (l) => canChangeStock && Number(l.current_quantity) !== 0,
+      onPress: (l) => setWritingOff(l),
     },
     {
       label: t('detail.delete'),
@@ -202,62 +196,68 @@ export default function LotDetailScreen() {
   ];
 
   return (
-    <ModuleDetailScreen<Lot>
-      module="inventory"
-      title={t('menu.inventory')}
-      // the reporting currency rides in the query string, and the scaffold keys its
-      // fetch on `endpoint` — so flipping the toggle refetches by itself
-      endpoint={`/inventory/${uuid}?cost_currency=${ccy}`}
-      heading={(l) => l.material_name || t('inventory.unknownMaterial')}
-      subheading={(l) => (
-        <View style={styles.sub}>
-          <CostCurrencyToggle value={ccy} onChange={setCcy} testIDPrefix="lot" />
-          {!l.is_active && (
-            <ThemedText style={styles.inactive}>{t('inventory.inactive')}</ThemedText>
-          )}
-        </View>
-      )}
-      rows={rows}
-      sections={[
-        {
-          title: t('inventory.movements'),
-          isEmpty: () => !moves?.length,
-          emptyText: t('inventory.noMovements'),
-          render: () => (
-            <>
-              {(moves ?? []).map((m) => (
-                <TouchableOpacity
-                  key={m.uuid}
-                  style={styles.move}
-                  onPress={() => router.push(`/inventory-events/${m.uuid}`)}
-                  testID={`lot-move-${m.uuid}`}
-                >
-                  <View style={styles.moveLeft}>
-                    <ThemedText style={styles.moveType}>{tef(m.event_type)}</ThemedText>
-                    <ThemedText style={styles.moveMeta}>
-                      {formatMonthDayTime(parseTs(m.created_at))}
-                      {m.cost_per_unit != null
-                        ? ` · ${money(m.cost_per_unit, m.currency)}`
-                        : ''}
-                    </ThemedText>
-                  </View>
-                  <ThemedText
-                    style={[
-                      styles.moveQty,
-                      Number(m.quantity) < 0 ? styles.moveOut : styles.moveIn,
-                    ]}
+    <>
+      <ModuleDetailScreen<Lot>
+        module="inventory"
+        title={t('menu.inventory')}
+        // the reporting currency rides in the query string, and the scaffold keys its
+        // fetch on `endpoint` — so flipping the toggle refetches by itself
+        endpoint={`/inventory/${uuid}?cost_currency=${ccy}`}
+        heading={(l) => l.material_name || t('inventory.unknownMaterial')}
+        subheading={(l) => (
+          <View style={styles.sub}>
+            <CostCurrencyToggle value={ccy} onChange={setCcy} testIDPrefix="lot" />
+            {!l.is_active && (
+              <ThemedText style={styles.inactive}>{t('inventory.inactive')}</ThemedText>
+            )}
+          </View>
+        )}
+        rows={rows}
+        sections={[
+          {
+            title: t('inventory.movements'),
+            isEmpty: () => !moves?.length,
+            emptyText: t('inventory.noMovements'),
+            render: () => (
+              <>
+                {(moves ?? []).map((m) => (
+                  <TouchableOpacity
+                    key={m.uuid}
+                    style={styles.move}
+                    onPress={() => router.push(`/inventory-events/${m.uuid}`)}
+                    testID={`lot-move-${m.uuid}`}
                   >
-                    {Number(m.quantity) > 0 ? '+' : ''}
-                    {qty(m.quantity)}
-                  </ThemedText>
-                </TouchableOpacity>
-              ))}
-            </>
-          ),
-        },
-      ]}
-      actions={actions}
-    />
+                    <View style={styles.moveLeft}>
+                      <ThemedText style={styles.moveType}>
+                        {tef(m.event_type)}
+                        {m.reason ? ` · ${t(`stockReason.${m.reason}`)}` : ''}
+                      </ThemedText>
+                      <ThemedText style={styles.moveMeta}>
+                        {formatMonthDayTime(parseTs(m.created_at))}
+                        {m.cost_per_unit != null
+                          ? ` · ${money(m.cost_per_unit, m.currency)}`
+                          : ''}
+                      </ThemedText>
+                    </View>
+                    <ThemedText
+                      style={[
+                        styles.moveQty,
+                        Number(m.quantity) < 0 ? styles.moveOut : styles.moveIn,
+                      ]}
+                    >
+                      {Number(m.quantity) > 0 ? '+' : ''}
+                      {qty(m.quantity)}
+                    </ThemedText>
+                  </TouchableOpacity>
+                ))}
+              </>
+            ),
+          },
+        ]}
+        actions={actions}
+      />
+      {writingOff && <WriteOffSheet lot={writingOff} onClose={() => setWritingOff(null)} />}
+    </>
   );
 }
 

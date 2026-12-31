@@ -122,6 +122,7 @@ export const en: Record<string, string> = {
   'reports.isBasis': 'Amounts in {ccy}, each converted at its own day’s rate. Costs are negative. Sales match the Sales Summary.',
   'reports.isCostBasis': 'Cost of goods sold is the cost of what was sold in the period: each invoice line at the cost of the stock lots it drew from. Stock bought but not sold yet stays in inventory.',
   'reports.isReconNote': 'The reconciliation below shows the same cost from inventory: opening stock + purchases received + stock added by hand − closing stock. A difference is stock that left without a sale (waste, count losses), a sale invoiced in a different month from its delivery, or a sale with no known cost yet. Machinery and vehicles bought on purchase orders are fixed assets and are not counted as stock.',
+  'reports.isEstimated': 'Lots whose cost comes from a batch with an estimated output: {count}. Costs and profit can still change when those batches are finalized.',
   'reports.isUncosted': 'Sales without a known cost this month (not delivered yet, or drawn from lots of unknown cost): {amount}. Their cost is not in cost of goods sold yet.',
   'reports.isExpenseBasis': 'Operating expenses show one line per expense category; a new category appears here automatically.',
 };
@@ -246,6 +247,7 @@ export const ar: Record<string, string> = {
   'reports.isBasis': 'المبالغ بـ{ccy}، ويُحوَّل كل مبلغ بسعر يومه. التكاليف بالسالب. المبيعات مطابقة لملخص المبيعات.',
   'reports.isCostBasis': 'تكلفة البضاعة المباعة هي تكلفة ما بيع خلال الفترة: كل سطر فاتورة بتكلفة دفعات المخزون التي سُحب منها. المخزون المشترى غير المباع يبقى ضمن المخزون.',
   'reports.isReconNote': 'تُظهر المطابقة أدناه التكلفة نفسها من المخزون: مخزون أول المدة + المشتريات المستلمة + المخزون المُدخل يدويًا − مخزون آخر المدة. الفرق يعني مخزونًا خرج دون بيع (هدر أو نقص في الجرد)، أو بيعًا فُوتر في شهر غير شهر تسليمه، أو بيعًا بلا تكلفة معروفة بعد. الآلات والمركبات المشتراة بأوامر الشراء أصول ثابتة ولا تُحتسب ضمن المخزون.',
+  'reports.isEstimated': 'دفعات تأتي تكلفتها من إنتاج ما زال ناتجه تقديرياً: {count}. قد تتغير التكاليف والأرباح عند اعتماد ناتجها.',
   'reports.isUncosted': 'مبيعات هذا الشهر بلا تكلفة معروفة (لم تُسلَّم بعد أو من دفعات مجهولة التكلفة): {amount}. تكلفتها غير مشمولة في تكلفة البضاعة المباعة بعد.',
   'reports.isExpenseBasis': 'تظهر المصاريف التشغيلية في سطر لكل فئة مصروفات، وأي فئة جديدة تظهر هنا تلقائيًا.',
 };

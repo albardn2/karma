@@ -29,10 +29,7 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 @scopes_required(PermissionScope.ADMIN.value,
                  PermissionScope.SUPER_ADMIN.value,
                  PermissionScope.ACCOUNTANT.value,
-                 PermissionScope.OPERATION_MANAGER.value,
-                 PermissionScope.OPERATOR.value,
-                 PermissionScope.SALES.value,
-                 PermissionScope.DRIVER.value)
+                 PermissionScope.OPERATION_MANAGER.value)
 def create_inventory():
     """Create a new inventory."""
     current_user_uuid = get_jwt_identity()
@@ -62,6 +59,7 @@ def get_inventory(uuid: str):
         result = InventoryRead.from_orm(inv)
         cost_ctx = InventoryDomain.new_cost_context(currency=cost_currency or Currency.SYP)
         InventoryDomain.enrich_cost_per_unit(uow=uow, inventory_dto=result, cost_ctx=cost_ctx)
+        result.cost_is_estimated = result.uuid in InventoryDomain.estimated_lots(uow, cost_ctx)
         result = result.model_dump(mode='json')
         # rates pulled on the spot for missing days should outlive this read
         if cost_ctx["rates_ingested"]:
@@ -74,9 +72,7 @@ def get_inventory(uuid: str):
                  PermissionScope.SUPER_ADMIN.value,
                  PermissionScope.ACCOUNTANT.value,
                  PermissionScope.OPERATION_MANAGER.value,
-                 PermissionScope.OPERATOR.value,
-                 PermissionScope.SALES.value,
-                 PermissionScope.DRIVER.value)
+                 PermissionScope.OPERATOR.value)
 def update_inventory(uuid: str):
     payload = InventoryUpdate(**request.json)
     updates = payload.model_dump(exclude_unset=True, mode='json')
@@ -136,6 +132,7 @@ def list_inventories():
         for i in page_obj.items:
             dto = InventoryRead.from_orm(i)
             InventoryDomain.enrich_cost_per_unit(uow=uow, inventory_dto=dto, cost_ctx=cost_ctx)
+            dto.cost_is_estimated = dto.uuid in InventoryDomain.estimated_lots(uow, cost_ctx)
             items.append(dto.model_dump(mode='json'))
         # rates pulled on the spot for missing days should outlive this read
         if cost_ctx["rates_ingested"]:
@@ -177,10 +174,7 @@ def inventory_summary():
 @scopes_required(PermissionScope.ADMIN.value,
                  PermissionScope.SUPER_ADMIN.value,
                  PermissionScope.ACCOUNTANT.value,
-                 PermissionScope.OPERATION_MANAGER.value,
-                 PermissionScope.OPERATOR.value,
-                 PermissionScope.SALES.value,
-                 PermissionScope.DRIVER.value)
+                 PermissionScope.OPERATION_MANAGER.value)
 def manual_add_inventory():
     """Add stock to a warehouse by hand: creates the lot AND its opening
     manual event in ONE transaction.
@@ -240,53 +234,29 @@ def manual_add_inventory():
 @scopes_required(PermissionScope.ADMIN.value,
                  PermissionScope.SUPER_ADMIN.value,
                  PermissionScope.ACCOUNTANT.value,
-                 PermissionScope.OPERATION_MANAGER.value,
-                 PermissionScope.OPERATOR.value)
+                 PermissionScope.OPERATION_MANAGER.value)
 def zero_out_inventory(uuid: str):
-    """Write the lot's remaining quantity off to exactly zero.
-
-    The correcting quantity is computed HERE, from the lot's own events, rather
-    than taken from the caller: a page that loaded a minute ago may be showing a
-    stale figure, and trusting it would leave the lot slightly off — or worse,
-    push it the wrong side of zero. A negative lot is corrected upwards by the
-    same rule.
-
-    Recorded as a manual event with affect_original=False, so the lot keeps its
-    original received quantity for costing and only the current balance moves.
-    """
-    from app.dto.inventory_event import InventoryEventCreate, InventoryEventType
-    from app.domains.inventory_event.domain import InventoryEventDomain
+    """Write off what is left of a lot, with the reason it is gone."""
+    from app.domains.stock_count.domain import StockCountDomain
+    from app.dto.inventory import InventoryWriteOff
+    from app.dto.inventory_event import InventoryEventRead
 
     current_user_uuid = get_jwt_identity()
-    notes = (request.json or {}).get('notes') if request.is_json else None
+    payload = InventoryWriteOff(**(request.get_json(silent=True) or {}))
 
     with SqlAlchemyUnitOfWork() as uow:
         inventory = uow.inventory_repository.find_one(uuid=uuid, is_deleted=False)
         if not inventory:
             raise NotFoundError('Inventory not found')
-
-        remaining = inventory.current_quantity or 0
-        # 1e-9 rather than == 0: quantities are floats built by summing events
-        if abs(remaining) < 1e-9:
-            raise BadRequestError('This lot is already at zero')
-
-        event = InventoryEventCreate(
-            inventory_uuid=inventory.uuid,
-            event_type=InventoryEventType.MANUAL.value,
-            quantity=-remaining,
-            notes=notes or f'Zeroed out (was {remaining})',
-            affect_original=False,
-        )
-        add_logged_user_to_payload(uow=uow, user_uuid=current_user_uuid, payload=event)
-        event_read = InventoryEventDomain.create_inventory_event(uow=uow, payload=event)
+        event, previous = StockCountDomain.write_off(
+            uow, inventory, reason=payload.reason, user_uuid=current_user_uuid, notes=payload.notes)
         uow.commit()
-
         result = {
             'inventory_uuid': inventory.uuid,
             'lot_id': inventory.lot_id,
-            'previous_quantity': remaining,
+            'previous_quantity': previous,
             'current_quantity': inventory.current_quantity,
-            'inventory_event': event_read.model_dump(mode='json'),
+            'inventory_event': InventoryEventRead.from_orm(event).model_dump(mode='json'),
         }
     return jsonify(result), 201
 

@@ -6,6 +6,18 @@ Mark shipped items with ~~strikethrough~~ + **DONE** rather than deleting them, 
 
 ---
 
+## Batch output and stock counts (branch `feat/batch-output-and-stock-counts`, 2026-12-31)
+
+- **Stock is counted for the whole company, not per warehouse.** A material held in several warehouses is counted in all of them together, because sales draw from the oldest lot wherever it is and there is no warehouse transfer. See [stock_count/domain.py](backend/app/domains/stock_count/domain.py). Per-warehouse counts need transfers first. **Large lift.**
+
+- **The Inventory page still shows book quantities to the people who count.** The count screens hide the expected quantity, but operators and warehouse keepers can read it on the Inventory page. Hiding it there would take away a page they use daily. **Small lift, needs a decision.**
+
+- **Batches created by a workflow start as Final.** Only the two create-batch screens send `output_status`; the workflow path keeps the API default. An admin can reopen one to correct it. **Small lift.**
+
+- **The web's Add opening stock form lists at most 100 materials.** [ManualAddInventoryDialog.tsx](frontend/client/src/components/inventory/ManualAddInventoryDialog.tsx) reads one page. The phone form and both count screens search on the server. **Small lift.**
+
+- **`assistant/catalog.json` is behind the API.** Only this feature's endpoints were updated; a full regeneration would also publish attendance, data browser and other endpoints to the assistant, which needs its own review. **Small lift.**
+
 ## Reporting & Analytics (branch `feat/reporting-analytics`, 2026-12-23)
 
 - **The reports are web only.** The four reports (aging receivables, customer balance summary, open receivables detail, sales summary) live in [pages/Report.tsx](frontend/client/src/pages/Report.tsx) and [dashboard/reports.py](backend/app/entrypoint/routes/dashboard/reports.py). The Expo app's dashboards list ([expo_app/app/dashboards/index.tsx](expo_app/app/dashboards/index.tsx)) intersects with what it implements, so the new catalog ids simply don't show there. A mobile version can read the same JSON (columns carry `label.en/ar`); Excel works as a download; PDF needs `expo-print`. **Medium lift.**

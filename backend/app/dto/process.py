@@ -5,6 +5,7 @@ from app.dto.utc_datetime import UtcDateTime
 from app.entrypoint.routes.common.errors import BadRequestError
 from app.dto.common_enums import UnitOfMeasure, Currency
 from enum import Enum
+from app.dto.batch_output import OutputStatus
 
 class ProcessType(str, Enum):
     """Enumeration for process types."""
@@ -114,6 +115,9 @@ class ProcessBase(BaseModel):
 class ProcessCreate(ProcessBase):
     """Fields required to create a new process."""
     model_config = ConfigDict(extra="forbid")
+    # The screens send "estimated" unless told otherwise. Final when absent, so a
+    # workflow run or an app build that cannot finalize does not leave a batch open.
+    output_status: OutputStatus = OutputStatus.FINAL
 
 class ProcessUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -124,6 +128,10 @@ class ProcessRead(ProcessBase):
     uuid: str
     created_at: UtcDateTime
     is_deleted: bool
+    output_status: OutputStatus = OutputStatus.FINAL
+    estimated_outputs: Optional[List[Dict[str, Any]]] = None
+    output_history: Optional[List[Dict[str, Any]]] = None
+    finalized_at: Optional[UtcDateTime] = None
 
 class ProcessListParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -132,6 +140,7 @@ class ProcessListParams(BaseModel):
     start_date: Optional[UtcDateTime] = None
     end_date: Optional[UtcDateTime] = None
     created_by_uuid: Optional[str] = None
+    output_status: Optional[OutputStatus] = None
     page: int = Field(1, gt=0)
     per_page: int = Field(20, gt=0, le=100)
 

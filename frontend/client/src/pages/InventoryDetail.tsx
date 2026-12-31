@@ -28,7 +28,9 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { CostCurrencyToggle, type CostCurrency } from "@/components/inventory/CostCurrencyToggle";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { ArrowLeft, Edit2, Trash2, Copy, Check, Save, X, Package } from "lucide-react";
+import { useCan } from "@/hooks/use-can";
+import { WriteOffDialog } from "@/components/inventory/WriteOffDialog";
+import { ArrowLeft, CircleSlash, Edit2, Trash2, Copy, Check, Save, X, Package } from "lucide-react";
 import { Link, useLocation } from "wouter";
 
 interface Inventory {
@@ -49,6 +51,7 @@ interface Inventory {
   is_deleted: boolean;
   total_original_cost: number | null;
   cost_currency: string | null;
+  cost_is_estimated: boolean;
 }
 
 const inventoryUpdateSchema = z.object({
@@ -65,6 +68,8 @@ export default function InventoryDetail() {
   const [, setLocation] = useLocation();
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
+  const [writingOff, setWritingOff] = useState(false);
+  const can = useCan();
   const [costCurrency, setCostCurrency] = useState<CostCurrency>("SYP");
   const { toast } = useToast();
   const { t, te } = useLanguage();
@@ -258,6 +263,12 @@ export default function InventoryDetail() {
               </>
             ) : (
               <>
+                {!!inventory.current_quantity && can("inventory", "create") && (
+                  <Button variant="outline" onClick={() => setWritingOff(true)} size="sm" data-testid="write-off-lot">
+                    <CircleSlash className="h-4 w-4 me-2" />
+                    {t('writeOff.action')}
+                  </Button>
+                )}
                 <Button variant="outline" onClick={() => setIsEditing(true)} size="sm">
                   <Edit2 className="h-4 w-4 me-2" />
                   {t('common.edit')}
@@ -292,6 +303,13 @@ export default function InventoryDetail() {
             )}
           </div>
         </div>
+
+        {writingOff && <WriteOffDialog lot={inventory} onClose={() => setWritingOff(false)} />}
+        {inventory.cost_is_estimated && (
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" data-testid="cost-estimated">
+            {t('batchOutput.costEstimatedHint')}
+          </p>
+        )}
 
         <Card>
           <CardHeader>

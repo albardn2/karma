@@ -10,7 +10,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { Calendar, Package, ArrowRight } from "lucide-react";
 import { InventoryEventFilters } from "@/components/inventory-events/InventoryEventFilters";
-import { AddInventoryEventDialog } from "@/components/inventory-events/AddInventoryEventDialog";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface InventoryEvent {
@@ -19,6 +18,7 @@ interface InventoryEvent {
   material_uuid: string;
   material_name?: string | null;
   event_type: string;
+  reason?: string | null;
   quantity: number;
   notes?: string;
   cost_per_unit?: number;
@@ -131,7 +131,6 @@ export default function InventoryEvents() {
               perPage={perPage}
               onPerPageChange={handlePerPageChange}
             />
-            <AddInventoryEventDialog />
           </div>
         </div>
 
@@ -147,7 +146,6 @@ export default function InventoryEvents() {
                   ? t('inventoryEvents.emptyFiltered')
                   : t('inventoryEvents.emptyDefault')}
               </p>
-              <AddInventoryEventDialog />
             </div>
           ) : (
             <>
@@ -162,7 +160,10 @@ export default function InventoryEvents() {
                               <Calendar className="h-5 w-5 text-white" />
                             </div>
                             <div>
-                              <h3 className="font-semibold text-lg">{te(event.event_type)}</h3>
+                              <h3 className="font-semibold text-lg">
+                                {te(event.event_type)}
+                                {event.reason && ` · ${t(`stockReason.${event.reason}`)}`}
+                              </h3>
                               <p className="text-sm text-muted-foreground">{t('inventoryEvents.eventId', { id: event.uuid })}</p>
                             </div>
                           </div>

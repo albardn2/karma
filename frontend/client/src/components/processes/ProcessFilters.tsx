@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Filter, X } from "lucide-react";
-import { ProcessType } from "@/types/process";
+import { OutputStatus, ProcessType } from "@/types/process";
 import { apiRequest } from "@/lib/queryClient";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -18,6 +18,7 @@ interface ProcessFiltersProps {
     start_date?: string;
     end_date?: string;
     created_by_uuid?: string;
+    output_status?: OutputStatus;
     per_page: number;
   };
   onFiltersChange: (filters: any) => void;
@@ -46,6 +47,7 @@ export function ProcessFilters({ filters, onFiltersChange }: ProcessFiltersProps
       start_date: "",
       end_date: "",
       created_by_uuid: "",
+      output_status: undefined,
       per_page: 20,
     };
     setLocalFilters(clearedFilters);
@@ -60,6 +62,7 @@ export function ProcessFilters({ filters, onFiltersChange }: ProcessFiltersProps
     if (filters.start_date) count++;
     if (filters.end_date) count++;
     if (filters.created_by_uuid) count++;
+    if (filters.output_status) count++;
     return count;
   };
 
@@ -113,6 +116,26 @@ export function ProcessFilters({ filters, onFiltersChange }: ProcessFiltersProps
                     {te(type)}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid gap-2">
+            <Label>{t('batchOutput.statusLabel')}</Label>
+            <Select
+              value={localFilters.output_status || "all"}
+              onValueChange={(value) => setLocalFilters({
+                ...localFilters,
+                output_status: value === "all" ? undefined : value as OutputStatus
+              })}
+            >
+              <SelectTrigger data-testid="filter-output-status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t('batchOutput.allStatuses')}</SelectItem>
+                <SelectItem value="estimated">{t('batchOutput.estimated')}</SelectItem>
+                <SelectItem value="final">{t('batchOutput.final')}</SelectItem>
               </SelectContent>
             </Select>
           </div>

@@ -208,6 +208,8 @@ export default function ProcessCreateScreen() {
   const [warehouse, setWarehouse] = useState('');
   const [warehouseName, setWarehouseName] = useState('');
   const [notes, setNotes] = useState('');
+  // estimated by default: the real output is usually known only days later
+  const [outputStatus, setOutputStatus] = useState<'estimated' | 'final'>('estimated');
   const [inputs, setInputs] = useState<InLine[]>([blankIn()]);
   const [outputs, setOutputs] = useState<OutLine[]>([blankOut()]);
   const [showProblems, setShowProblems] = useState(false);
@@ -413,6 +415,7 @@ export default function ProcessCreateScreen() {
     try {
       const body: Record<string, unknown> = {
         type,
+        output_status: outputStatus,
         data: {
           inputs: merged.map((m) => ({
             material_uuid: m.material_uuid,
@@ -926,6 +929,22 @@ export default function ProcessCreateScreen() {
               <ThemedText style={styles.addText}>+ {t('processes.addOutput')}</ThemedText>
             </TouchableOpacity>
 
+            <ThemedText style={[styles.label, styles.spaced]}>{t('batchOutput.statusLabel')}</ThemedText>
+            <View style={styles.statusRow}>
+              {(['estimated', 'final'] as const).map((s) => (
+                <FilterChip
+                  key={s}
+                  label={t(`batchOutput.${s}`)}
+                  active={outputStatus === s}
+                  onPress={() => setOutputStatus(s)}
+                  testID={`proc-output-${s}`}
+                />
+              ))}
+            </View>
+            <ThemedText style={styles.hint}>
+              {t(outputStatus === 'estimated' ? 'batchOutput.createEstimated' : 'batchOutput.createFinal')}
+            </ThemedText>
+
             {/* the consequence, on screen before the confirm rather than only inside it */}
             {!!consequence.taken.length && (
               <View style={styles.consequence} testID="proc-consequence">
@@ -1031,6 +1050,7 @@ const styles = StyleSheet.create({
   backSpacer: { width: 24 },
   topTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '600' },
   body: { paddingHorizontal: 20, paddingTop: 6 },
+  statusRow: { flexDirection: 'row', gap: 8, marginBottom: 6 },
   note: { fontSize: 13, color: '#6B7280', lineHeight: 19, marginBottom: 16 },
   label: { fontSize: 14, fontWeight: '600', marginBottom: 6, opacity: 0.75 },
   spaced: { marginTop: 16 },

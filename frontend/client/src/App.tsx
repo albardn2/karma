@@ -60,6 +60,8 @@ import Inventory from "@/pages/Inventory";
 import InventoryDetail from "@/pages/InventoryDetail";
 import InventoryEvents from "@/pages/InventoryEvents";
 import InventoryEventDetail from "@/pages/InventoryEventDetail";
+import StockCounts from "@/pages/StockCounts";
+import StockCountDetail from "@/pages/StockCountDetail";
 import ServiceAreas from "@/pages/ServiceAreas";
 import ServiceAreaDetail from "@/pages/ServiceAreaDetail";
 import ServiceAreaCreate from "@/pages/ServiceAreaCreate";
@@ -175,6 +177,8 @@ function Router() {
       <Route path="/fixed-assets/:uuid" component={() => <ProtectedRoute><FixedAssetDetail /></ProtectedRoute>} />
       <Route path="/inventory" component={() => <ProtectedRoute><Inventory /></ProtectedRoute>} />
       <Route path="/inventory/:uuid" component={() => <ProtectedRoute><InventoryDetail /></ProtectedRoute>} />
+      <Route path="/stock-counts" component={() => <ProtectedRoute><StockCounts /></ProtectedRoute>} />
+      <Route path="/stock-counts/:uuid" component={() => <ProtectedRoute><StockCountDetail /></ProtectedRoute>} />
       <Route path="/inventory-events" component={() => <ProtectedRoute><InventoryEvents /></ProtectedRoute>} />
       <Route path="/inventory-events/:uuid" component={() => <ProtectedRoute><InventoryEventDetail /></ProtectedRoute>} />
       <Route path="/service-areas" component={() => <ProtectedRoute><ServiceAreas /></ProtectedRoute>} />

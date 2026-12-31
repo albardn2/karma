@@ -133,6 +133,8 @@ export interface ApiOptions extends RequestInit {
    * server then replays the first result instead of recording it twice.
    */
   idempotencyKey?: string;
+  /** For a POST that changes nothing, such as a preview: other screens are not refreshed. */
+  readOnly?: boolean;
 }
 
 /** A fresh key for one user action; keep it until that action has succeeded. */
@@ -145,7 +147,7 @@ export const newIdempotencyKey = (): string =>
 const doFetch = async (endpoint: string, options: ApiOptions): Promise<Response> => {
   const token = await AsyncStorage.getItem('access_token');
 
-  const { idempotencyKey, ...init } = options;
+  const { idempotencyKey, readOnly: _readOnly, ...init } = options;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(init.headers as Record<string, string>),
@@ -207,7 +209,7 @@ export const apiCall = async <T = any>(
       const data = await response.json();
       // Every screen's reads refresh after a write, whichever screen made it, so no
       // write path can forget to tell the lists and dashboards it touched.
-      if (isWrite(options.method)) invalidateAfterWrite();
+      if (isWrite(options.method) && !options.readOnly) invalidateAfterWrite();
       return {
         status: response.status,
         data,

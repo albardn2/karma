@@ -41,6 +41,7 @@ import * as misc from './translations/misc';
 import * as legal from './translations/legal';
 import * as dataBrowser from './translations/dataBrowser';
 import * as reports from './translations/reports';
+import * as stockCounts from './translations/stockCounts';
 
 export type Lang = 'en' | 'ar';
 
@@ -87,6 +88,7 @@ const modules = [
   legal,
   dataBrowser,
   reports,
+  stockCounts,
 ];
 
 export const translations: Record<Lang, Record<string, string>> = {

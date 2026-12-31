@@ -8,7 +8,7 @@ import { PickerField } from '@/components/PickerField';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiCall, apiErrorText, isOk } from '@/utils/api';
-import { useHasModule } from '@/hooks/useModuleAccess';
+import { useHasEndpoint } from '@/hooks/useModuleAccess';
 import { useApiQuery } from '@/hooks/useApiQuery';
 import { formatNumericDate, parseTs, plainMonthDay, plainMonthYear } from '@/utils/date';
 
@@ -88,8 +88,8 @@ export default function WarehousesDetailScreen() {
   const [material, setMaterial] = useState('');
   /** the chosen material's name, so the closed dropdown reads as a name not a uuid */
   const [materialName, setMaterialName] = useState('');
-  // adding stock is an inventory-module write even though it starts here
-  const canAddStock = useHasModule('inventory');
+  // adding stock is an inventory write even though it starts here
+  const canAddStock = useHasEndpoint('inventory', 'create');
 
   // Cached and kept fresh (useApiQuery): a lot added, a sale or a receipt anywhere
   // shows here when the screen is next in view or the app comes back to the front.
@@ -277,11 +277,11 @@ export default function WarehousesDetailScreen() {
         ...(canAddStock
           ? [
               {
-                label: t('inventory.addStock'),
+                label: t('openingStock.add'),
                 testID: 'warehouse-add-stock',
                 onPress: (x: Warehouse) => {
                   router.push({
-                    pathname: '/warehouses/add-stock',
+                    pathname: '/inventory/add-stock',
                     params: { warehouse_uuid: x.uuid, warehouse_name: x.name ?? '' },
                   });
                 },

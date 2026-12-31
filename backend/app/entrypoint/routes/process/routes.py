@@ -112,6 +112,8 @@ def list_processes():
         filters.append(ProcessModel.created_at <= params.end_date)
     if params.uuid:
         filters.append(ProcessModel.uuid == params.uuid)
+    if params.output_status:
+        filters.append(ProcessModel.output_status == params.output_status.value)
 
 
     with SqlAlchemyUnitOfWork() as uow:

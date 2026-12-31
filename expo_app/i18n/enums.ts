@@ -26,6 +26,8 @@ const ENUM_AR: Record<string, string> = {
   transfer: 'نقل',
   return: 'مرتجع',
   adjustment: 'تسوية',
+  stock_count: 'جرد',
+  write_off: 'شطب',
   prepared: 'مُحضَّر',
   machinery_and_equipment: 'آلات ومعدات',
   vehicle: 'مركبة',

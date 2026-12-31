@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { AddInventoryDialog } from "@/components/inventory/AddInventoryDialog";
+import { ManualAddInventoryDialog } from "@/components/inventory/ManualAddInventoryDialog";
 import { CostCurrencyToggle, type CostCurrency } from "@/components/inventory/CostCurrencyToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ArrowDown, ChevronRight, Package, Search } from "lucide-react";
@@ -26,6 +26,7 @@ interface SummaryLot {
   cost_per_unit: number | null;
   value: number | null;
   is_next_out: boolean;
+  cost_is_estimated: boolean;
 }
 
 interface MaterialSummary {
@@ -197,7 +198,7 @@ export default function Inventory() {
           </div>
           <div className="flex items-center gap-2">
             <CostCurrencyToggle value={costCurrency} onChange={setCostCurrency} />
-            <AddInventoryDialog />
+            <ManualAddInventoryDialog />
           </div>
         </div>
 
@@ -299,7 +300,7 @@ export default function Inventory() {
             <p className="text-muted-foreground mb-6 max-w-md mx-auto">
               {filtered ? t("inventory.noMatchFilters") : t("inventory.emptyDescription")}
             </p>
-            {!filtered && <AddInventoryDialog />}
+            {!filtered && <ManualAddInventoryDialog />}
           </div>
         ) : (
           <div className="rounded-lg border overflow-x-auto">
@@ -499,6 +500,11 @@ function LotRow({
           {lot.is_next_out && (
             <span className="rounded-full bg-[#5469D4]/10 text-[#5469D4] px-2 py-0.5 text-[10px] font-medium">
               {t("inventory.nextOut")}
+            </span>
+          )}
+          {lot.cost_is_estimated && (
+            <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-medium" title={t("batchOutput.costEstimatedHint")}>
+              {t("batchOutput.costEstimated")}
             </span>
           )}
           {negative && (

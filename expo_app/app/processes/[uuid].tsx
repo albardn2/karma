@@ -11,6 +11,13 @@ import { formatNumericDate, parseTs } from '@/utils/date';
 import { round6 } from '@/utils/fifo';
 import { money } from '@/utils/money';
 import { CostCurrencyToggle, CostCcy } from '@/components/CostCurrencyToggle';
+import {
+  FinalizeSheet,
+  OutputHistory,
+  OutputHistoryEntry,
+  OutputStatusBadge,
+} from '@/components/BatchOutput';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface Line {
   material_uuid?: string | null;
@@ -26,6 +33,8 @@ interface Process {
   notes?: string | null;
   created_at: string;
   workflow_execution_uuid?: string | null;
+  output_status?: string | null;
+  output_history?: OutputHistoryEntry[] | null;
   data?: {
     cost_currency?: string | null;
     output_warehouse_uuid?: string | null;
@@ -80,6 +89,10 @@ export default function ProcessDetailScreen() {
   const [reloadKey, setReloadKey] = useState(0);
   const [ccy, setCcy] = useState<CostCcy>('USD');
 
+  const [finalizing, setFinalizing] = useState(false);
+
+  const { isAdmin } = useAuth();
+  const canFinalize = useHasEndpoint('batch_output', 'create');
   const canUpdate = useHasEndpoint('process', 'update');
   const canDelete = useHasEndpoint('process', 'delete');
 
@@ -154,7 +167,21 @@ export default function ProcessDetailScreen() {
     );
   };
 
+  // back to estimated, admins only; refused once a stock count has used the figure
+  const reopen = async () => {
+    const res = await apiCall(`/batch-output/${uuid}/reopen`, { method: 'POST' });
+    if (!isOk(res.status)) {
+      Alert.alert(t('batchOutput.reopen'), apiErrorText(res.error, t('form.tryAgain')));
+    }
+  };
+
   const actions: DetailAction<Process>[] = [
+    {
+      label: t('batchOutput.finalize'),
+      testID: 'process-finalize',
+      visible: (p) => canFinalize && p.output_status === 'estimated',
+      onPress: () => setFinalizing(true),
+    },
     {
       label: t('detail.edit'),
       testID: 'process-edit',
@@ -174,6 +201,14 @@ export default function ProcessDetailScreen() {
         await Clipboard.setStringAsync(p.uuid);
         Alert.alert(t('processes.copied'));
       },
+    },
+    {
+      label: t('batchOutput.reopen'),
+      destructive: true,
+      testID: 'process-reopen',
+      visible: (p) => isAdmin && canFinalize && p.output_status === 'final',
+      confirmText: t('batchOutput.reopenBody'),
+      onPress: reopen,
     },
     {
       label: t('detail.delete'),
@@ -229,47 +264,65 @@ export default function ProcessDetailScreen() {
   );
 
   return (
-    <ModuleDetailScreen<Process>
-      module="processes"
-      title={t('menu.processes')}
-      endpoint={`/process/${uuid}?cost_currency=${ccy}`}
-      subheading={() => <CostCurrencyToggle value={ccy} onChange={setCcy} testIDPrefix="process-ccy" />}
-      heading={(p) => (p.type ? tef(p.type) : t('menu.processes'))}
-      rows={(p): DetailRow[] => [
-        [
-          t('processes.source'),
-          p.workflow_execution_uuid ? t('processes.fromWorkflow') : t('processes.manual'),
-        ],
-        [t('processes.when'), p.created_at ? formatNumericDate(parseTs(p.created_at)) : '—'],
-        [t('processes.warehouse'), warehouseRow(p)],
-        [t('processes.notes'), p.notes || '—', 'text'],
-      ]}
-      actions={actions}
-      reloadKey={reloadKey}
-      sections={[
-        {
-          title: t('processes.inputs'),
-          isEmpty: (p) => !p.data?.inputs?.length,
-          emptyText: t('processes.noInputs'),
-          render: (p) => lines(p.data?.inputs, p.data?.cost_currency, 'cost_per_unit'),
-        },
-        {
-          title: t('processes.outputs'),
-          isEmpty: (p) => !p.data?.outputs?.length,
-          emptyText: t('processes.noOutputs'),
-          render: (p) => lines(p.data?.outputs, p.data?.cost_currency, 'total_cost'),
-        },
-      ]}
-      footer={(p) =>
-        (p.data?.inputs?.length ?? 0) > 0 ? (
-          <ThemedText style={styles.note}>{t('processes.fifoNote')}</ThemedText>
-        ) : null
-      }
-    />
+    <>
+      <ModuleDetailScreen<Process>
+        module="processes"
+        title={t('menu.processes')}
+        endpoint={`/process/${uuid}?cost_currency=${ccy}`}
+        subheading={(p) => (
+          <View style={styles.sub}>
+            <OutputStatusBadge status={p.output_status} createdAt={p.created_at} />
+            {p.output_status === 'estimated' && (
+              <ThemedText style={styles.estimatedHint}>{t('batchOutput.estimatedHint')}</ThemedText>
+            )}
+            <CostCurrencyToggle value={ccy} onChange={setCcy} testIDPrefix="process-ccy" />
+          </View>
+        )}
+        heading={(p) => (p.type ? tef(p.type) : t('menu.processes'))}
+        rows={(p): DetailRow[] => [
+          [
+            t('processes.source'),
+            p.workflow_execution_uuid ? t('processes.fromWorkflow') : t('processes.manual'),
+          ],
+          [t('processes.when'), p.created_at ? formatNumericDate(parseTs(p.created_at)) : '—'],
+          [t('processes.warehouse'), warehouseRow(p)],
+          [t('processes.notes'), p.notes || '—', 'text'],
+        ]}
+        actions={actions}
+        reloadKey={reloadKey}
+        sections={[
+          {
+            title: t('processes.inputs'),
+            isEmpty: (p) => !p.data?.inputs?.length,
+            emptyText: t('processes.noInputs'),
+            render: (p) => lines(p.data?.inputs, p.data?.cost_currency, 'cost_per_unit'),
+          },
+          {
+            title: t('processes.outputs'),
+            isEmpty: (p) => !p.data?.outputs?.length,
+            emptyText: t('processes.noOutputs'),
+            render: (p) => lines(p.data?.outputs, p.data?.cost_currency, 'total_cost'),
+          },
+          {
+            title: t('batchOutput.title'),
+            isEmpty: (p) => !p.output_history?.length,
+            render: (p) => <OutputHistory history={p.output_history} />,
+          },
+        ]}
+        footer={(p) =>
+          (p.data?.inputs?.length ?? 0) > 0 ? (
+            <ThemedText style={styles.note}>{t('processes.fifoNote')}</ThemedText>
+          ) : null
+        }
+      />
+      {finalizing && <FinalizeSheet processUuid={uuid} onClose={() => setFinalizing(false)} />}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
+  sub: { gap: 8, marginTop: 8 },
+  estimatedHint: { fontSize: 13, lineHeight: 18, color: '#92400e' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   lineLeft: { flex: 1 },
   name: { fontSize: 14, fontWeight: '600', color: '#1f2937' },

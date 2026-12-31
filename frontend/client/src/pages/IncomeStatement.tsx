@@ -46,7 +46,7 @@ interface Payload {
   periods: Record<Period, { from: string; to: string }>;
   lines: Line[];
   uncosted_sales: Record<Period, number>;
-  stock: { uncosted_lots: number; negative_lots: number };
+  stock: { uncosted_lots: number; negative_lots: number; estimated_lots: number };
   unconverted: { count: number; by_currency: Record<string, number> };
 }
 
@@ -85,6 +85,7 @@ export default function IncomeStatement() {
     notes.push(t("reports.isReconNote"));
     if (data.uncosted_sales.this > 0)
       notes.push(t("reports.isUncosted", { amount: fmtMoney(data.uncosted_sales.this) }));
+    if (data.stock.estimated_lots) notes.push(t("reports.isEstimated", { count: data.stock.estimated_lots }));
     if (data.stock.negative_lots) notes.push(t("reports.bsNegativeLots", { count: data.stock.negative_lots }));
     if (data.stock.uncosted_lots) notes.push(t("reports.bsUncostedLots", { count: data.stock.uncosted_lots }));
     if (data.unconverted?.count) {

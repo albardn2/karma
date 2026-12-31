@@ -265,6 +265,10 @@ def material_summary(
             return cost
 
         by_material = assemble_lots(lot_rows, warehouse_uuid=params.warehouse_uuid, cost_of=cost_of)
+        estimated = InventoryDomain.estimated_lots(uow, cost_ctx)
+        for m in by_material.values():
+            for lot in m["lots"]:
+                lot.cost_is_estimated = lot.uuid in estimated
 
     materials = []
     for r in page_rows:

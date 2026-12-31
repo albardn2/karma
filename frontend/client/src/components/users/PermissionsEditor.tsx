@@ -35,6 +35,7 @@ const MODULE_NAV_KEYS: Record<string, string> = {
   "fixed-assets": "nav.fixedAssets",
   "inventory": "nav.inventory",
   "inventory-events": "nav.inventoryEvents",
+  "stock-counts": "nav.stockCounts",
   "service-areas": "nav.serviceAreas",
   "purchase-orders": "nav.purchaseOrders",
   "customer-orders": "nav.customerOrders",

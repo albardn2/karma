@@ -15,6 +15,7 @@ from app.dto.process import ProcessOutputItem, ProcessInputItem
 from app.entrypoint.routes.common.errors import BadRequestError
 from app.domains.inventory.domain import InventoryDomain
 from app.dto.process import InputsUsedItem
+from app.dto.batch_output import OutputStatus
 from sqlalchemy.orm.attributes import flag_modified
 from app.dto.process import ProcessData
 from app.dto.inventory import InventoryFIFOOutput
@@ -75,6 +76,11 @@ class ProcessDomain:
                 ),
             )
 
+        from app.domains.process.output import add_history, snapshot
+        if process.output_status == OutputStatus.ESTIMATED.value:
+            process.estimated_outputs = snapshot(process.data)
+        add_history(uow, process, "created", process.created_by_uuid)
+        uow.process_repository.save(model=process, commit=False)
 
         return ProcessRead.from_orm(process)
 
@@ -133,6 +139,9 @@ class ProcessDomain:
         process = uow.process_repository.find_one(uuid=uuid, is_deleted=False)
         if not process:
             raise NotFoundError("Process not found")
+
+        from app.domains.process.output import BatchOutputDomain
+        BatchOutputDomain.before_delete(uow, process)
 
         # delete inventory events
         for event in process.inventory_events:
@@ -298,6 +307,18 @@ class ProcessDomain:
 
         payload.data.inputs = inputs
         return payload
+
+    @staticmethod
+    def share_inputs(data: dict) -> dict:
+        """distribute_inputs_used for a stored batch: each output takes its
+        share, by quantity, of every input."""
+        total = sum(output["quantity"] for output in data["outputs"])
+        for output in data["outputs"]:
+            output["inputs_used"] = [
+                {"inventory_uuid": i["inventory_uuid"], "quantity": i["quantity"] * output["quantity"] / total}
+                for i in data["inputs"]
+            ]
+        return data
 
     @staticmethod
     def distribute_inputs_used(payload: ProcessCreate) -> ProcessCreate:
