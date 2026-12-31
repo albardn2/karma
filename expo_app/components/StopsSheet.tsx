@@ -38,6 +38,9 @@ const statusColor = (status: string, isCurrent: boolean) => {
   return '#9ca3af';
 };
 
+/** visible height when collapsed, above the bottom safe area */
+export const SHEET_PEEK = 190;
+
 export function StopsSheet({
   stops,
   currentStopUuid,
@@ -81,8 +84,7 @@ export function StopsSheet({
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
   const SHEET_H = Math.min(screenH * 0.62, 560);
-  const PEEK = 190; // visible height when collapsed
-  const COLLAPSED = Math.max(0, SHEET_H - PEEK); // translateY when collapsed
+  const COLLAPSED = Math.max(0, SHEET_H - SHEET_PEEK); // translateY when collapsed
 
   const translateY = useRef(new Animated.Value(COLLAPSED)).current;
   const lastY = useRef(COLLAPSED);
