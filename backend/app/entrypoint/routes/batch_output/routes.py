@@ -33,7 +33,8 @@ def preview_batch_output(process_uuid: str):
     """What finalizing would do. Writes nothing."""
     payload = BatchOutputFinalize(**request.json)
     with SqlAlchemyUnitOfWork() as uow:
-        result = BatchOutputDomain.read(uow, process_uuid, cost_currency_arg() or Currency.SYP, payload.outputs)
+        result = BatchOutputDomain.read(uow, process_uuid, cost_currency_arg() or Currency.SYP,
+                                        payload.outputs, payload.inputs)
         return jsonify(result.model_dump(mode="json")), 200
 
 
@@ -43,7 +44,8 @@ def preview_batch_output(process_uuid: str):
 def finalize_batch_output(process_uuid: str):
     payload = BatchOutputFinalize(**request.json)
     with SqlAlchemyUnitOfWork() as uow:
-        process = BatchOutputDomain.finalize(uow, process_uuid, payload.outputs, get_jwt_identity())
+        process = BatchOutputDomain.finalize(uow, process_uuid, payload.outputs, get_jwt_identity(),
+                                              payload.inputs)
         result = ProcessRead.from_orm(process).model_dump(mode="json")
         uow.commit()
     return jsonify(result), 200

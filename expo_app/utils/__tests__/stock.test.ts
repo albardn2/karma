@@ -1,4 +1,4 @@
-import { countEdit, daysSince, fmtQty, outputEntries, parseQty } from '../stock';
+import { countEdit, daysSince, fmtQty, inputEntries, outputEntries, parseQty } from '../stock';
 
 describe('parseQty', () => {
   it('keeps blank and zero apart', () => {
@@ -45,6 +45,26 @@ describe('outputEntries', () => {
   it('refuses a zero total and a negative remainder', () => {
     expect(outputEntries(['a'], { a: '0' }, 'total')).toBeNull();
     expect(outputEntries(['a'], { a: '-1' }, 'left')).toBeNull();
+  });
+});
+
+describe('inputEntries', () => {
+  const lines = [
+    { material_uuid: 'raw', recorded_quantity: 400 },
+    { material_uuid: 'salt', recorded_quantity: 10 },
+  ];
+  it('sends nothing while the ingredients are as recorded', () => {
+    expect(inputEntries(lines, {})).toEqual([]);
+    expect(inputEntries(lines, { raw: '400', salt: '10,0' })).toEqual([]);
+  });
+  it('sends only the ingredients that changed, zero included', () => {
+    expect(inputEntries(lines, { raw: '450', salt: '10' })).toEqual([{ material_uuid: 'raw', quantity: 450 }]);
+    expect(inputEntries(lines, { salt: '0' })).toEqual([{ material_uuid: 'salt', quantity: 0 }]);
+  });
+  it('waits while a field is blank, negative or not a number', () => {
+    expect(inputEntries(lines, { raw: '' })).toBeNull();
+    expect(inputEntries(lines, { raw: '-1' })).toBeNull();
+    expect(inputEntries(lines, { raw: 'abc' })).toBeNull();
   });
 });
 

@@ -64,3 +64,28 @@ export const outputEntries = (
   }
   return out.length ? out : null;
 };
+
+export interface InputEntry {
+  material_uuid: string;
+  quantity: number;
+}
+
+/**
+ * The ingredients a batch really used that differ from what was recorded, or null
+ * while a field is blank or not a quantity. An untouched field means "as recorded";
+ * 0 is a real answer: the ingredient was not used at all.
+ */
+export const inputEntries = (
+  lines: { material_uuid: string; recorded_quantity: number }[],
+  values: Record<string, string>,
+): InputEntry[] | null => {
+  const out: InputEntry[] = [];
+  for (const l of lines) {
+    const raw = values[l.material_uuid];
+    if (raw === undefined) continue;
+    const n = parseQty(raw);
+    if (n === null || n < 0) return null;
+    if (Math.abs(n - l.recorded_quantity) > 1e-9) out.push({ material_uuid: l.material_uuid, quantity: n });
+  }
+  return out;
+};

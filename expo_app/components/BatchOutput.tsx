@@ -10,7 +10,7 @@ import { useApiQuery } from '@/hooks/useApiQuery';
 import { apiCall, apiErrorText, isOk } from '@/utils/api';
 import { formatMonthDayTime, parseTs } from '@/utils/date';
 import { formatAmount } from '@/utils/money';
-import { daysSince, fmtQty, outputEntries, OutputMode } from '@/utils/stock';
+import { daysSince, fmtQty, inputEntries, outputEntries, OutputMode } from '@/utils/stock';
 
 export interface OutputHistoryEntry {
   action: 'created' | 'finalized' | 'reopened';
@@ -33,8 +33,17 @@ interface OutputLine {
   goes_negative: boolean;
 }
 
+interface InputLine {
+  material_uuid: string;
+  material_name: string | null;
+  unit: string | null;
+  recorded_quantity: number;
+  max_quantity: number;
+}
+
 interface BatchOutputRead {
   outputs: OutputLine[];
+  inputs?: InputLine[];
   cost_currency: string;
 }
 
@@ -81,6 +90,8 @@ export function FinalizeSheet({ processUuid, onClose }: { processUuid: string; o
   const { t, te, tef } = useLanguage();
   const [mode, setMode] = useState<OutputMode>('total');
   const [values, setValues] = useState<Record<string, string>>({});
+  // ingredients start at what was recorded; only the ones changed are sent
+  const [used, setUsed] = useState<Record<string, string>>({});
   // `key` says which entries the answer is for: one for older entries is never shown
   const [answer, setAnswer] = useState<{ key: string; lines?: OutputLine[]; error?: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -91,8 +102,10 @@ export function FinalizeSheet({ processUuid, onClose }: { processUuid: string; o
   // null when the lot also holds stock from elsewhere, so what is left says nothing
   const canMeasureLeft = lines.length > 0 && lines.every((l) => l.already_left != null);
 
+  const ingredients = query.data?.inputs ?? [];
   const entries = outputEntries(lines.map((l) => l.material_uuid), values, mode);
-  const body = entries ? JSON.stringify({ outputs: entries }) : null;
+  const inputs = inputEntries(ingredients, used);
+  const body = entries && inputs ? JSON.stringify({ outputs: entries, inputs }) : null;
 
   useEffect(() => {
     if (!body) return;
@@ -197,6 +210,36 @@ export function FinalizeSheet({ processUuid, onClose }: { processUuid: string; o
           </View>
         );
       })}
+      {ingredients.length > 0 && (
+        <View style={styles.inputs} testID="batch-inputs">
+          <ThemedText style={styles.name}>{t('batchOutput.inputsTitle')}</ThemedText>
+          <ThemedText style={styles.hint}>{t('batchOutput.inputsHint')}</ThemedText>
+          {ingredients.map((l) => {
+            const value = used[l.material_uuid] ?? String(l.recorded_quantity);
+            const changed = inputs?.some((i) => i.material_uuid === l.material_uuid);
+            return (
+              <View key={l.material_uuid} style={styles.card}>
+                <ThemedText style={styles.value}>{l.material_name}</ThemedText>
+                <ThemedText style={styles.meta}>
+                  {`${t('batchOutput.recorded')}: ${fmtQty(l.recorded_quantity)} ${te(l.unit)} · ${t('batchOutput.upTo', { max: fmtQty(l.max_quantity) })}`}
+                </ThemedText>
+                <View style={styles.inputRow}>
+                  <TextInput
+                    style={[styles.input, styles.flex, changed && styles.inputChanged]}
+                    value={value}
+                    onChangeText={(v) => setUsed((prev) => ({ ...prev, [l.material_uuid]: v }))}
+                    accessibilityLabel={`${l.material_name ?? ''} ${t('batchOutput.inputsTitle')}`}
+                    keyboardType="decimal-pad"
+                    inputAccessoryViewID={KEYBOARD_DONE_BAR_ID}
+                    testID={`used-${l.material_uuid}`}
+                  />
+                  <ThemedText style={styles.meta}>{te(l.unit)}</ThemedText>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
       {!!current?.error && <ThemedText style={styles.error}>{current.error}</ThemedText>}
       <SheetButton
         label={t('batchOutput.finalize')}
@@ -256,6 +299,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#1f2937',
   },
+  inputs: { marginTop: 14, gap: 2 },
+  inputChanged: { borderColor: '#f59e0b' },
   warning: { fontSize: 13, lineHeight: 18, color: '#92400e', backgroundColor: '#fffbeb', borderRadius: 8, padding: 8 },
   error: { fontSize: 13, color: '#dc2626', marginTop: 10 },
 });

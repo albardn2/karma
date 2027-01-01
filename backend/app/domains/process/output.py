@@ -5,14 +5,23 @@ estimate. The lot's unit cost is ingredients / output and is worked out on read
 from process.data, so the correction has to move both the batch and the lot's
 receipt: changing only the receipt leaves the old unit cost and loses the
 difference. Units already sold are re-costed by the same change.
+
+The ingredients can be corrected at the same time: a batch that really used
+more or less than was recorded. That moves the ingredient lots' stock and the
+ingredient cost the output carries, through the same batch record.
 """
 import copy
 from datetime import datetime
 from typing import Optional
 
+from sqlalchemy import and_, func
+
 from app.domains.inventory.domain import InventoryDomain
 from app.domains.process.domain import ProcessDomain
-from app.dto.batch_output import ActualOutput, BatchOutputLine, BatchOutputRead, OutputStatus
+from app.dto.batch_output import (
+    ActualInput, ActualOutput, BatchInputLine, BatchOutputLine, BatchOutputRead, OutputStatus,
+)
+from app.dto.inventory_event import InventoryEventType
 from app.dto.common_enums import Currency
 from app.entrypoint.routes.common.errors import BadRequestError, NotFoundError
 from models.common import Inventory, InventoryEvent, Material, Process, StockCount, StockCountLine, User
@@ -20,8 +29,8 @@ from models.common import Inventory, InventoryEvent, Material, Process, StockCou
 EPS = 1e-9
 
 
-def snapshot(data: dict) -> list[dict]:
-    return [{k: o.get(k) for k in ("material_uuid", "inventory_uuid", "quantity")} for o in data["outputs"]]
+def snapshot(data: dict, key: str = "outputs") -> list[dict]:
+    return [{k: o.get(k) for k in ("material_uuid", "inventory_uuid", "quantity")} for o in data[key]]
 
 
 def add_history(uow, process: Process, action: str, user_uuid: Optional[str]) -> None:
@@ -35,6 +44,7 @@ def add_history(uow, process: Process, action: str, user_uuid: Optional[str]) ->
         "by_uuid": user_uuid,
         "by_name": f"{user.first_name} {user.last_name}".strip() if user else None,
         "outputs": snapshot(process.data),
+        "inputs": snapshot(process.data, "inputs"),
     }]
 
 
@@ -126,23 +136,180 @@ class BatchOutputDomain:
         return out
 
     @staticmethod
-    def _corrected(process: Process, quantities: dict[str, float]) -> dict:
+    def _corrected(process: Process, quantities: dict[str, float], inputs: Optional[list[dict]] = None) -> dict:
         data = copy.deepcopy(dict(process.data))
         for output in data["outputs"]:
             output["quantity"] = quantities[output["material_uuid"]]
+        if inputs is not None:
+            data["inputs"] = copy.deepcopy(inputs)
         return ProcessDomain.share_inputs(data)
 
+    # ------------------------------------------------------------------ #
+    # Ingredients
+    # ------------------------------------------------------------------ #
+
     @staticmethod
-    def read(uow, uuid: str, currency: Currency, actual: Optional[list[ActualOutput]] = None) -> BatchOutputRead:
-        """The batch's output as it stands and, with `actual`, what it would become."""
+    def _lot_stock(uow, process: Process, material_uuid: str) -> list[tuple[str, float, datetime]]:
+        """Every lot of one ingredient with what it holds now, oldest first."""
+        IE = InventoryEvent
+        outputs = {o["inventory_uuid"] for o in process.data["outputs"]}
+        rows = (
+            uow.session.query(Inventory.uuid, Inventory.created_at, func.coalesce(func.sum(IE.quantity), 0.0))
+            .outerjoin(IE, and_(IE.inventory_uuid == Inventory.uuid, IE.account_uuid == uow.account_uuid,
+                                IE.is_deleted.is_(False)))
+            .filter(Inventory.account_uuid == uow.account_uuid, Inventory.is_deleted.is_(False),
+                    Inventory.material_uuid == material_uuid)
+            .group_by(Inventory.uuid, Inventory.created_at)
+            .order_by(Inventory.created_at.asc(), Inventory.uuid.asc())
+            .all()
+        )
+        return [(uuid, float(qty), at) for uuid, at, qty in rows if uuid not in outputs]
+
+    @staticmethod
+    def _ingredients(uow, process: Process) -> list[dict]:
+        """Per ingredient: what the batch drew from each lot, and where more could come from.
+
+        More comes from the lots the batch already drew from first, then from
+        other lots oldest first, the order the batch was drawn in. Only lots
+        that existed when the batch was made count: the extra is booked on the
+        batch's own date, and a lot cannot give stock before it was received.
+        """
+        by_material: dict[str, dict] = {}
+        for row in process.data["inputs"]:
+            m = by_material.setdefault(row["material_uuid"], {"material_uuid": row["material_uuid"], "drawn": {}})
+            m["drawn"][row["inventory_uuid"]] = m["drawn"].get(row["inventory_uuid"], 0.0) + row["quantity"]
+        for m in by_material.values():
+            stock = BatchOutputDomain._lot_stock(uow, process, m["material_uuid"])
+            on_hand = {uuid: qty for uuid, qty, _ in stock}
+            m["recorded"] = sum(m["drawn"].values())
+            m["own"] = [(lot, max(on_hand.get(lot, 0.0), 0.0)) for lot in m["drawn"]]
+            m["others"] = [(uuid, qty) for uuid, qty, at in stock
+                           if uuid not in m["drawn"] and qty > EPS and at <= process.created_at]
+            m["max"] = m["recorded"] + sum(q for _, q in m["own"]) + sum(q for _, q in m["others"])
+            material = (
+                uow.session.query(Material.name, Material.measure_unit)
+                .filter(Material.uuid == m["material_uuid"], Material.account_uuid == uow.account_uuid)
+                .one_or_none()
+            )
+            m["name"], m["unit"] = (material.name, material.measure_unit) if material else (None, None)
+        return list(by_material.values())
+
+    @staticmethod
+    def _input_lines(ingredients: list[dict]) -> list[BatchInputLine]:
+        return [BatchInputLine(material_uuid=m["material_uuid"], material_name=m["name"], unit=m["unit"],
+                               recorded_quantity=round(m["recorded"], 9), max_quantity=round(m["max"], 9))
+                for m in ingredients]
+
+    @staticmethod
+    def _plan_inputs(ingredients: list[dict], actual: list[ActualInput]) -> tuple[list[dict], dict[str, float]]:
+        """The batch's ingredient rows after the correction, and how much more
+        (or, negative, less) of each ingredient it used. Writes nothing.
+
+        Less is given back to the lots drawn last; more is drawn first from the
+        batch's own lots, then from other lots oldest first.
+        """
+        given = {a.material_uuid: a.quantity for a in actual}
+        known = {m["material_uuid"]: m for m in ingredients}
+        if len(given) != len(actual):
+            raise BadRequestError("Enter each ingredient once")
+        stray = [uuid for uuid in given if uuid not in known]
+        if stray:
+            raise BadRequestError("Only ingredients this batch already uses can be changed here")
+
+        rows: list[dict] = []
+        deltas: dict[str, float] = {}
+        for m in ingredients:
+            drawn = dict(m["drawn"])
+            target = given.get(m["material_uuid"], m["recorded"])
+            change = target - m["recorded"]
+            if abs(change) > EPS:
+                deltas[m["material_uuid"]] = change
+            if change < -EPS:
+                back = -change
+                for lot in reversed(list(drawn)):
+                    take = min(drawn[lot], back)
+                    drawn[lot] -= take
+                    back -= take
+            elif change > EPS:
+                more = change
+                for lot, room in m["own"] + m["others"]:
+                    if more <= EPS:
+                        break
+                    take = min(room, more)
+                    if take > EPS:
+                        drawn[lot] = drawn.get(lot, 0.0) + take
+                        more -= take
+                if more > EPS:
+                    unit = f" {m['unit']}" if m["unit"] else ""
+                    raise BadRequestError(
+                        f"At most {m['max']:g}{unit} of {m['name']} can have gone into this batch: "
+                        "that is all that was in stock when it was made")
+            rows += [{"material_uuid": m["material_uuid"], "inventory_uuid": lot, "quantity": qty}
+                     for lot, qty in drawn.items() if qty > EPS]
+        if not rows:
+            raise BadRequestError("A batch needs at least one ingredient")
+        return rows, deltas
+
+    @staticmethod
+    def _apply_inputs(uow, process: Process, rows: list[dict]) -> None:
+        """Make each ingredient lot's batch event say what the batch now draws from it."""
+        def per_lot(items):
+            out: dict[str, float] = {}
+            for r in items:
+                out[r["inventory_uuid"]] = out.get(r["inventory_uuid"], 0.0) + r["quantity"]
+            return out
+
+        before, after = per_lot(process.data["inputs"]), per_lot(rows)
+        material = {r["inventory_uuid"]: r["material_uuid"] for r in list(process.data["inputs"]) + rows}
+        for lot in dict.fromkeys(list(before) + list(after)):
+            quantity = after.get(lot, 0.0)
+            if abs(quantity - before.get(lot, 0.0)) <= EPS:
+                continue
+            events = (
+                uow.session.query(InventoryEvent)
+                .filter(
+                    InventoryEvent.account_uuid == uow.account_uuid,
+                    InventoryEvent.is_deleted.is_(False),
+                    InventoryEvent.process_uuid == process.uuid,
+                    InventoryEvent.inventory_uuid == lot,
+                    InventoryEvent.affect_original.is_(False),
+                )
+                .order_by(InventoryEvent.created_at.asc())
+                .all()
+            )
+            if not events:
+                # dated with the batch: that is when the ingredient went in
+                events = [InventoryEvent(inventory_uuid=lot, material_uuid=material[lot], process_uuid=process.uuid,
+                                         event_type=InventoryEventType.PROCESS.value, affect_original=False,
+                                         is_deleted=False, quantity=0.0, created_at=process.created_at)]
+            first, rest = events[0], events[1:]
+            first.quantity = -quantity
+            first.is_deleted = quantity <= EPS
+            for e in rest:
+                e.is_deleted = True
+            for e in events:
+                uow.inventory_event_repository.save(model=e, commit=False)
+
+    @staticmethod
+    def read(uow, uuid: str, currency: Currency, actual: Optional[list[ActualOutput]] = None,
+             actual_inputs: Optional[list[ActualInput]] = None) -> BatchOutputRead:
+        """The batch's output and ingredients as they stand and, with `actual`,
+        what they would become."""
         process = BatchOutputDomain._process(uow, uuid)
         pairs = [BatchOutputDomain._line(uow, process, o) for o in process.data["outputs"]]
         lines = [line for line, _ in pairs]
+        ingredients = BatchOutputDomain._ingredients(uow, process)
+        input_lines = BatchOutputDomain._input_lines(ingredients)
         if actual is not None:
             quantities = BatchOutputDomain._new_quantities(lines, actual)
+            rows, deltas = BatchOutputDomain._plan_inputs(ingredients, actual_inputs or [])
+            for line in input_lines:
+                line.new_quantity = round(line.recorded_quantity + deltas.get(line.material_uuid, 0.0), 9)
+            # unchanged ingredients keep their rows exactly as stored
+            rows = rows if deltas else None
             ctx = InventoryDomain.new_cost_context(currency=currency)
             before = ProcessDomain._compute_cost_data(uow, copy.deepcopy(dict(process.data)), ctx)
-            after = ProcessDomain._compute_cost_data(uow, BatchOutputDomain._corrected(process, quantities), ctx)
+            after = ProcessDomain._compute_cost_data(uow, BatchOutputDomain._corrected(process, quantities, rows), ctx)
             for (line, on_hand), old, new in zip(pairs, before["outputs"], after["outputs"]):
                 line.new_output = quantities[line.material_uuid]
                 line.cost_per_unit = old["cost_per_unit"]
@@ -151,7 +318,7 @@ class BatchOutputDomain:
                 if None not in (line.already_left, line.cost_per_unit, line.new_cost_per_unit):
                     line.cost_change_of_left = line.already_left * (line.new_cost_per_unit - line.cost_per_unit)
         return BatchOutputRead(process_uuid=process.uuid, output_status=process.output_status,
-                               cost_currency=currency, outputs=lines)
+                               cost_currency=currency, outputs=lines, inputs=input_lines)
 
     @staticmethod
     def _refuse_if_counted(uow, process: Process, material_uuids: Optional[list] = None) -> None:
@@ -178,13 +345,20 @@ class BatchOutputDomain:
                 f"{hit[0]} was counted after this batch was made. Reverse that stock count first")
 
     @staticmethod
-    def finalize(uow, uuid: str, actual: list[ActualOutput], user_uuid: str) -> Process:
+    def finalize(uow, uuid: str, actual: list[ActualOutput], user_uuid: str,
+                 actual_inputs: Optional[list[ActualInput]] = None) -> Process:
         process = BatchOutputDomain._process(uow, uuid)
         if process.output_status != OutputStatus.ESTIMATED.value:
             raise BadRequestError("This batch is already final")
         BatchOutputDomain._refuse_if_counted(uow, process)
         lines = [BatchOutputDomain._line(uow, process, o)[0] for o in process.data["outputs"]]
         quantities = BatchOutputDomain._new_quantities(lines, actual)
+        rows, input_deltas = BatchOutputDomain._plan_inputs(
+            BatchOutputDomain._ingredients(uow, process), actual_inputs or [])
+        rows = rows if input_deltas else None
+        if input_deltas:
+            # a count after the batch saw the ingredient's stock as it was recorded
+            BatchOutputDomain._refuse_if_counted(uow, process, list(input_deltas))
 
         for line in lines:
             receipt = BatchOutputDomain._receipt(uow, process, line.inventory_uuid)
@@ -193,7 +367,13 @@ class BatchOutputDomain:
             uow.inventory_event_repository.save(model=receipt, commit=False)
             BatchOutputDomain._move_open_counts(uow, process, line.material_uuid, delta)
 
-        process.data = BatchOutputDomain._corrected(process, quantities)
+        if input_deltas:
+            BatchOutputDomain._apply_inputs(uow, process, rows)
+            for material_uuid, change in input_deltas.items():
+                # using more of an ingredient leaves less of it on the shelf
+                BatchOutputDomain._move_open_counts(uow, process, material_uuid, -change)
+
+        process.data = BatchOutputDomain._corrected(process, quantities, rows)
         ProcessDomain._calculate_cost_per_unit(uow, process)
         process.output_status = OutputStatus.FINAL.value
         process.finalized_at = datetime.utcnow()

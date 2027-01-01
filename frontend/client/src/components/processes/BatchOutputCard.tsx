@@ -41,8 +41,18 @@ interface OutputLine {
   goes_negative: boolean;
 }
 
+interface InputLine {
+  material_uuid: string;
+  material_name: string | null;
+  unit: string | null;
+  recorded_quantity: number;
+  max_quantity: number;
+  new_quantity: number | null;
+}
+
 interface BatchOutput {
   outputs: OutputLine[];
+  inputs: InputLine[];
   cost_currency: string;
 }
 
@@ -143,6 +153,8 @@ function FinalizeDialog({ processUuid, onClose }: { processUuid: string; onClose
   const { t, te } = useLanguage();
   const [mode, setMode] = useState<Mode>("total");
   const [values, setValues] = useState<Record<string, string>>({});
+  // ingredients start at what was recorded; only the ones changed are sent
+  const [used, setUsed] = useState<Record<string, string>>({});
 
   const { data, error } = useQuery<BatchOutput>({
     queryKey: ["/batch-output/", processUuid],
@@ -153,23 +165,33 @@ function FinalizeDialog({ processUuid, onClose }: { processUuid: string; onClose
   const canMeasureLeft = lines.length > 0 && lines.every((l) => l.already_left != null);
 
   const parsed = lines.map((l) => ({ line: l, value: parseQty(values[l.material_uuid] ?? "") }));
-  const ready =
+  const outputsReady =
     parsed.length > 0 && parsed.every((p) => p.value != null && (mode === "total" ? p.value > 0 : p.value >= 0));
   const outputs = parsed.map((p) => ({
     material_uuid: p.line.material_uuid,
     [mode === "total" ? "quantity" : "left_now"]: p.value,
   }));
 
+  const ingredients = data?.inputs ?? [];
+  const usedValue = (l: InputLine) => used[l.material_uuid] ?? String(l.recorded_quantity);
+  const usedParsed = ingredients.map((l) => ({ line: l, value: parseQty(usedValue(l)) }));
+  const inputsReady = usedParsed.every((p) => p.value != null && p.value >= 0);
+  const inputs = usedParsed
+    .filter((p) => p.value != null && Math.abs(p.value - p.line.recorded_quantity) > 1e-9)
+    .map((p) => ({ material_uuid: p.line.material_uuid, quantity: p.value as number }));
+  const body = { outputs, inputs };
+  const ready = outputsReady && inputsReady;
+
   // the server works out the preview, so it can never disagree with what is saved
   const preview = useQuery<BatchOutput>({
-    queryKey: ["/batch-output/", processUuid, "preview", outputs],
-    queryFn: () => apiRequest(`/batch-output/${processUuid}/preview`, { method: "POST", body: { outputs } }),
+    queryKey: ["/batch-output/", processUuid, "preview", body],
+    queryFn: () => apiRequest(`/batch-output/${processUuid}/preview`, { method: "POST", body }),
     enabled: ready,
     retry: false,
   });
 
   const save = useMutation({
-    mutationFn: () => apiRequest(`/batch-output/${processUuid}/finalize`, { method: "POST", body: { outputs } }),
+    mutationFn: () => apiRequest(`/batch-output/${processUuid}/finalize`, { method: "POST", body }),
     onSuccess: () => {
       refreshStock();
       toast({ title: t("batchOutput.finalized") });
@@ -265,6 +287,42 @@ function FinalizeDialog({ processUuid, onClose }: { processUuid: string; onClose
               </div>
             );
           })}
+          {ingredients.length > 0 && (
+            <div className="space-y-2" data-testid="batch-inputs">
+              <div>
+                <p className="text-sm font-medium">{t("batchOutput.inputsTitle")}</p>
+                <p className="text-xs text-gray-500">{t("batchOutput.inputsHint")}</p>
+              </div>
+              {ingredients.map((l) => {
+                const changed = inputs.some((i) => i.material_uuid === l.material_uuid);
+                return (
+                  <div key={l.material_uuid} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border p-3">
+                    <Label htmlFor={`in-${l.material_uuid}`} className="flex-1 min-w-[8rem]">
+                      {l.material_name}
+                      <span className="block text-xs font-normal text-gray-500">
+                        {t("batchOutput.recorded")}: {fmtQty(l.recorded_quantity)} {te(l.unit)}
+                        {" · "}
+                        {t("batchOutput.upTo", { max: fmtQty(l.max_quantity) })}
+                      </span>
+                    </Label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        id={`in-${l.material_uuid}`}
+                        type="number"
+                        min={0}
+                        step="any"
+                        className={changed ? "w-32 border-amber-400" : "w-32"}
+                        value={usedValue(l)}
+                        onChange={(e) => setUsed((v) => ({ ...v, [l.material_uuid]: e.target.value }))}
+                        data-testid={`input-used-${l.material_uuid}`}
+                      />
+                      <span className="text-sm text-gray-500">{te(l.unit)}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           {!!problem && <p className="text-sm text-red-600">{apiErrorMessage(problem)}</p>}
         </div>
 
