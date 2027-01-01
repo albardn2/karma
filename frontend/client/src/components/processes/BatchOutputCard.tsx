@@ -147,11 +147,8 @@ export function BatchOutputCard({ process }: { process: ProcessRead }) {
   );
 }
 
-type Mode = "total" | "left";
-
 function FinalizeDialog({ processUuid, onClose }: { processUuid: string; onClose: () => void }) {
   const { t, te } = useLanguage();
-  const [mode, setMode] = useState<Mode>("total");
   const [values, setValues] = useState<Record<string, string>>({});
   // ingredients start at what was recorded; only the ones changed are sent
   const [used, setUsed] = useState<Record<string, string>>({});
@@ -161,16 +158,11 @@ function FinalizeDialog({ processUuid, onClose }: { processUuid: string; onClose
     queryFn: () => apiRequest(`/batch-output/${processUuid}`),
   });
   const lines = data?.outputs ?? [];
-  // "left now" needs a lot this batch alone filled, with something already gone from it
-  const canMeasureLeft = lines.length > 0 && lines.every((l) => l.already_left != null);
 
   const parsed = lines.map((l) => ({ line: l, value: parseQty(values[l.material_uuid] ?? "") }));
   const outputsReady =
-    parsed.length > 0 && parsed.every((p) => p.value != null && (mode === "total" ? p.value > 0 : p.value >= 0));
-  const outputs = parsed.map((p) => ({
-    material_uuid: p.line.material_uuid,
-    [mode === "total" ? "quantity" : "left_now"]: p.value,
-  }));
+    parsed.length > 0 && parsed.every((p) => p.value != null && p.value > 0);
+  const outputs = parsed.map((p) => ({ material_uuid: p.line.material_uuid, quantity: p.value }));
 
   const ingredients = data?.inputs ?? [];
   const usedValue = (l: InputLine) => used[l.material_uuid] ?? String(l.recorded_quantity);
@@ -212,28 +204,8 @@ function FinalizeDialog({ processUuid, onClose }: { processUuid: string; onClose
           <DialogDescription>{t("batchOutput.finalizeHint")}</DialogDescription>
         </DialogHeader>
 
-        <div className="flex gap-2" role="radiogroup" aria-label={t("batchOutput.finalize")}>
-          {(["total", "left"] as Mode[]).map((m) => (
-            <Button
-              key={m}
-              type="button"
-              size="sm"
-              role="radio"
-              aria-checked={mode === m}
-              variant={mode === m ? "default" : "outline"}
-              disabled={m === "left" && !canMeasureLeft}
-              onClick={() => {
-                setMode(m);
-                setValues({});
-              }}
-              data-testid={`finalize-mode-${m}`}
-            >
-              {t(`batchOutput.mode.${m}`)}
-            </Button>
-          ))}
-        </div>
         <p className="text-xs text-gray-500">
-          {t(mode === "left" ? "batchOutput.leftHint" : canMeasureLeft || !data ? "batchOutput.totalHint" : "batchOutput.leftUnavailable")}
+          {t("batchOutput.totalHint")}
         </p>
 
         <div className="space-y-4">
@@ -250,7 +222,7 @@ function FinalizeDialog({ processUuid, onClose }: { processUuid: string; onClose
                   </span>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor={`out-${l.material_uuid}`}>{t(`batchOutput.mode.${mode}`)} *</Label>
+                  <Label htmlFor={`out-${l.material_uuid}`}>{t("batchOutput.mode.total")} *</Label>
                   <div className="flex items-center gap-2">
                     <Input
                       id={`out-${l.material_uuid}`}

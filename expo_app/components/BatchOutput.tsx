@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import { BottomSheetModal } from '@/components/BottomSheetModal';
-import { FilterChip } from '@/components/FilterChips';
 import { KEYBOARD_DONE_BAR_ID } from '@/components/KeyboardDoneBar';
 import { SheetButton } from '@/components/SheetButton';
 import { ThemedText } from '@/components/ThemedText';
@@ -10,7 +9,7 @@ import { useApiQuery } from '@/hooks/useApiQuery';
 import { apiCall, apiErrorText, isOk } from '@/utils/api';
 import { formatMonthDayTime, parseTs } from '@/utils/date';
 import { formatAmount } from '@/utils/money';
-import { daysSince, fmtQty, inputEntries, outputEntries, OutputMode } from '@/utils/stock';
+import { daysSince, fmtQty, inputEntries, outputEntries } from '@/utils/stock';
 
 export interface OutputHistoryEntry {
   action: 'created' | 'finalized' | 'reopened';
@@ -88,7 +87,6 @@ export function OutputHistory({ history }: { history?: OutputHistoryEntry[] | nu
  */
 export function FinalizeSheet({ processUuid, onClose }: { processUuid: string; onClose: () => void }) {
   const { t, te, tef } = useLanguage();
-  const [mode, setMode] = useState<OutputMode>('total');
   const [values, setValues] = useState<Record<string, string>>({});
   // ingredients start at what was recorded; only the ones changed are sent
   const [used, setUsed] = useState<Record<string, string>>({});
@@ -99,11 +97,9 @@ export function FinalizeSheet({ processUuid, onClose }: { processUuid: string; o
   const query = useApiQuery<BatchOutputRead>(`/batch-output/${processUuid}`);
   const lines = query.data?.outputs ?? [];
   const currency = tef(query.data?.cost_currency);
-  // null when the lot also holds stock from elsewhere, so what is left says nothing
-  const canMeasureLeft = lines.length > 0 && lines.every((l) => l.already_left != null);
 
   const ingredients = query.data?.inputs ?? [];
-  const entries = outputEntries(lines.map((l) => l.material_uuid), values, mode);
+  const entries = outputEntries(lines.map((l) => l.material_uuid), values, 'total');
   const inputs = inputEntries(ingredients, used);
   const body = entries && inputs ? JSON.stringify({ outputs: entries, inputs }) : null;
 
@@ -143,31 +139,7 @@ export function FinalizeSheet({ processUuid, onClose }: { processUuid: string; o
   return (
     <BottomSheetModal visible onClose={onClose} busy={saving} title={t('batchOutput.finalize')}>
       <ThemedText style={styles.hint}>{t('batchOutput.finalizeHint')}</ThemedText>
-      {canMeasureLeft && (
-        <View style={styles.modes}>
-          {(['total', 'left'] as const).map((m) => (
-            <FilterChip
-              key={m}
-              label={t(`batchOutput.mode.${m}`)}
-              active={mode === m}
-              onPress={() => {
-                setMode(m);
-                setValues({});
-              }}
-              testID={`finalize-mode-${m}`}
-            />
-          ))}
-        </View>
-      )}
-      <ThemedText style={styles.hint}>
-        {t(
-          mode === 'left'
-            ? 'batchOutput.leftHint'
-            : canMeasureLeft || !lines.length
-              ? 'batchOutput.totalHint'
-              : 'batchOutput.leftUnavailable',
-        )}
-      </ThemedText>
+      <ThemedText style={styles.hint}>{t('batchOutput.totalHint')}</ThemedText>
       {query.isError && !query.data && <ThemedText style={styles.error}>{t('moduleDetail.failed')}</ThemedText>}
 
       {lines.map((l) => {
@@ -182,9 +154,9 @@ export function FinalizeSheet({ processUuid, onClose }: { processUuid: string; o
                 style={[styles.input, styles.flex]}
                 value={values[l.material_uuid] ?? ''}
                 onChangeText={(v) => setValues((prev) => ({ ...prev, [l.material_uuid]: v }))}
-                placeholder={t(`batchOutput.mode.${mode}`)}
+                placeholder={t('batchOutput.mode.total')}
                 placeholderTextColor="#9ca3af"
-                accessibilityLabel={`${l.material_name ?? ''} ${t(`batchOutput.mode.${mode}`)}`}
+                accessibilityLabel={`${l.material_name ?? ''} ${t('batchOutput.mode.total')}`}
                 keyboardType="decimal-pad"
                 inputAccessoryViewID={KEYBOARD_DONE_BAR_ID}
                 testID={`actual-${l.material_uuid}`}
@@ -282,7 +254,6 @@ const styles = StyleSheet.create({
   historyAction: { fontSize: 14, fontWeight: '600', color: '#1f2937' },
   historyQty: { fontSize: 14, fontWeight: '700', color: '#1f2937' },
   hint: { fontSize: 13, lineHeight: 18, opacity: 0.65, marginBottom: 10 },
-  modes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
   card: { borderWidth: 1, borderColor: 'rgba(0,0,0,0.1)', borderRadius: 12, padding: 12, gap: 6, marginTop: 6 },
   name: { fontSize: 15, fontWeight: '700', color: '#1f2937' },
   row: { flexDirection: 'row', gap: 10 },
