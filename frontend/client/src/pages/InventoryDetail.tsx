@@ -90,17 +90,18 @@ export default function InventoryDetail() {
     placeholderData: keepPreviousData,
   });
 
-  // Set form values when data loads
-  useState(() => {
-    if (inventory) {
-      form.reset({
-        warehouse_uuid: inventory.warehouse_uuid || "",
-        notes: inventory.notes || "",
-        expiration_date: inventory.expiration_date ? inventory.expiration_date.split('T')[0] : "",
-        is_active: inventory.is_active,
-      });
-    }
-  });
+  // Filled when Edit is clicked, not when the page opens: on a direct link or a
+  // reload the lot has not loaded yet at that point, so the form came up blank.
+  const handleEdit = () => {
+    if (!inventory) return;
+    form.reset({
+      warehouse_uuid: inventory.warehouse_uuid || "",
+      notes: inventory.notes || "",
+      expiration_date: inventory.expiration_date ? inventory.expiration_date.split('T')[0] : "",
+      is_active: inventory.is_active,
+    });
+    setIsEditing(true);
+  };
 
   // Update inventory mutation
   const updateInventoryMutation = useMutation({
@@ -166,14 +167,6 @@ export default function InventoryDetail() {
   };
 
   const handleCancel = () => {
-    if (inventory) {
-      form.reset({
-        warehouse_uuid: inventory.warehouse_uuid || "",
-        notes: inventory.notes || "",
-        expiration_date: inventory.expiration_date ? inventory.expiration_date.split('T')[0] : "",
-        is_active: inventory.is_active,
-      });
-    }
     setIsEditing(false);
   };
 
@@ -269,7 +262,7 @@ export default function InventoryDetail() {
                     {t('writeOff.action')}
                   </Button>
                 )}
-                <Button variant="outline" onClick={() => setIsEditing(true)} size="sm">
+                <Button variant="outline" onClick={handleEdit} size="sm">
                   <Edit2 className="h-4 w-4 me-2" />
                   {t('common.edit')}
                 </Button>
