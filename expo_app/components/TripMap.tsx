@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import MapView, { Marker, Polygon, Polyline, PROVIDER_GOOGLE, Region } from 'react-native-maps';
+import { MaterialIcons } from '@expo/vector-icons';
+import { ArrowMarker } from '@/components/LocationArrow';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useMyPosition } from '@/hooks/useMyPosition';
 import type { PolygonRings } from '@/utils/wkt';
 import type { CheckBand } from '@/utils/stopInsights';
 
@@ -88,6 +91,7 @@ export function TripMap({
     [routePath]
   );
   const mapRef = useRef<MapView>(null);
+  const me = useMyPosition();
   const [ready, setReady] = useState(false);
   // On iOS (Apple provider) a marker tap ALSO fires MapView.onPress, which would
   // instantly clear the arm we just set. Record when a marker was tapped so the
@@ -180,8 +184,7 @@ export function TripMap({
           if (Date.now() - lastMarkerTapRef.current < 350) return;
           onArm?.(null);
         }}
-        showsUserLocation
-        showsMyLocationButton
+        // our own arrow below instead of the system's dot, which does not turn with the phone
         loadingEnabled
       >
         {/* picked service-area boundaries, under the stop pins */}
@@ -204,6 +207,9 @@ export function TripMap({
         {validPath.length > 1 && (
           <Polyline coordinates={validPath} strokeColor="#5469D4" strokeWidth={4} />
         )}
+
+        {/* under the pins: a driver stands AT the stop they need to tap */}
+        {me && <ArrowMarker mapRef={mapRef} at={me} course={null} zIndex={0} />}
 
         {pinned.map((s) => {
           const isCurrent = s.tripStopUuid === currentStopUuid;
@@ -237,6 +243,19 @@ export function TripMap({
         })}
       </MapView>
 
+      {/* Google's own button comes only with the system dot, and Apple maps have none */}
+      {me && (
+        <TouchableOpacity
+          style={styles.locate}
+          onPress={() => mapRef.current?.animateCamera({ center: me }, { duration: 500 })}
+          accessibilityRole="button"
+          accessibilityLabel={t('map.myLocation')}
+          testID="map-my-location"
+        >
+          <MaterialIcons name="my-location" size={22} color="#5469D4" />
+        </TouchableOpacity>
+      )}
+
       {/* floating "Set current" for a tapped upcoming pin; taps elsewhere on the
           map dismiss it via the MapView onPress above */}
       {armedStop && (
@@ -265,6 +284,12 @@ const styles = StyleSheet.create({
   },
   pinCurrent: { width: 32, height: 32, borderRadius: 16 },
   pinInner: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' },
+  // below the trip screen's tracking button, which owns the corner
+  locate: {
+    position: 'absolute', top: 60, right: 12, width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff',
+    alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 4,
+  },
   armedWrap: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center' },
   armedCard: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 12,

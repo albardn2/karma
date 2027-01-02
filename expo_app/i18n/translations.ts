@@ -1259,6 +1259,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     // map
     'map.currentStop': 'Current stop',
     'map.setCurrent': 'Set current',
+    'map.myLocation': 'My location',
     'tripNav.navigate': 'Navigate',
     'tripNav.exit': 'Exit',
     'tripNav.openStop': 'Open stop',
@@ -2940,6 +2941,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     // map
     'map.currentStop': 'المحطة الحالية',
     'map.setCurrent': 'تعيين كالحالية',
+    'map.myLocation': 'موقعي',
     'tripNav.navigate': 'ابدأ الملاحة',
     'tripNav.exit': 'خروج',
     'tripNav.openStop': 'فتح المحطة',

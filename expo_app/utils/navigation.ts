@@ -117,3 +117,18 @@ export function roundDistance(m: number): { unit: 'm' | 'km'; value: string } {
   if (tens < 1000) return { unit: 'm', value: String(tens) };
   return { unit: 'km', value: m < 10000 ? (m / 1000).toFixed(1) : String(Math.round(m / 1000)) };
 }
+
+/** The compass reading to use: true north, or magnetic north while the phone does not
+ *  know where it is (it then reports true north as -1). */
+export function compassHeading(h: { trueHeading: number; magHeading: number }): number | null {
+  if (h.trueHeading >= 0) return h.trueHeading;
+  return h.magHeading >= 0 ? h.magHeading : null;
+}
+
+/** One step of a smooth turn, the short way round; `from` itself once it is there, so
+ *  that nothing redraws while the phone is held still. */
+export function turnToward(from: number, to: number, share = 0.35): number {
+  const turn = ((((to - from) % 360) + 540) % 360) - 180;
+  if (Math.abs(turn) < 1) return from;
+  return (from + turn * share + 360) % 360;
+}
