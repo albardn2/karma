@@ -108,6 +108,16 @@ class ResortStopsParams(BaseModel):
     longitude: float = Field(..., ge=-180, le=180)
 
 
+class NavigationLegParams(BaseModel):
+    """The road from the driver's phone to one stop of the trip. The stop is
+    named, not located, so this cannot be used to route anywhere else."""
+    model_config = ConfigDict(extra="forbid")
+
+    task_execution_uuid: str  # the trip_stop task execution being driven to
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+
+
 class WorkflowExecutionPage(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

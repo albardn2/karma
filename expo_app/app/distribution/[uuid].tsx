@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,14 +12,16 @@ import {
 import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeHeader } from '@/components/layout/NativeHeader';
 import * as Location from 'expo-location';
 import { apiCall } from '@/utils/api';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { TripMap, TripMapArea, TripMapStop } from '@/components/TripMap';
 import { TripTrackingMap } from '@/components/TripTrackingMap';
+import { NavigationMap } from '@/components/NavigationMap';
 import { useAuth } from '@/contexts/AuthContext';
-import { StopsSheet } from '@/components/StopsSheet';
+import { StopsSheet, SHEET_PEEK } from '@/components/StopsSheet';
 import { parseWktPolygons } from '@/utils/wkt';
 import { formatMonthDayTime, parseTs } from '@/utils/date';
 import { markListsStale } from '@/utils/listRefresh';
@@ -178,7 +181,10 @@ export default function ExecutionDetailScreen() {
   const { uuid } = useLocalSearchParams<{ uuid: string }>();
 
   const { isAdmin } = useAuth();
+  const insets = useSafeAreaInsets();
   const [trackingOn, setTrackingOn] = useState(false);
+  // the driving view: stays on from stop to stop until the driver leaves it
+  const [navigating, setNavigating] = useState(false);
   const [execution, setExecution] = useState<WorkflowExecution | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -398,10 +404,17 @@ export default function ExecutionDetailScreen() {
     [tripStops]
   );
 
-  const currentStopUuid = useMemo(
-    () => tripStops.find((s) => s.status === 'in_progress')?.tripStopUuid || null,
+  const currentStop = useMemo(
+    () => tripStops.find((s) => s.status === 'in_progress') || null,
     [tripStops]
   );
+  const currentStopUuid = currentStop?.tripStopUuid || null;
+
+  // Nothing left to drive to. Switched off rather than just hidden, so a stop
+  // added later does not throw the driver back into navigation by itself.
+  useEffect(() => {
+    if (tripStops.length > 0 && pendingStopCount === 0) setNavigating(false);
+  }, [tripStops.length, pendingStopCount]);
 
   // Stops not visited yet, counted off the execution rather than tripStops:
   // tripStops is empty while loading and drops a stop whose task fetch failed,
@@ -668,6 +681,14 @@ export default function ExecutionDetailScreen() {
               stops={tripStops}
               onClose={() => setTrackingOn(false)}
             />
+          ) : navigating && currentStop ? (
+            <NavigationMap
+              executionUuid={execution.uuid}
+              stop={currentStop}
+              stopCount={tripStops.length}
+              onOpenStop={goToStop}
+              onClose={() => setNavigating(false)}
+            />
           ) : (
           <>
           <TripMap
@@ -698,6 +719,16 @@ export default function ExecutionDetailScreen() {
           >
             <ThemedText style={styles.expenseBtnText}>{t('tripExpense.button')}</ThemedText>
           </TouchableOpacity>
+          {/* before the sheet, so pulling the sheet up covers it. No maps on web. */}
+          {currentStop && currentStop.lat != null && currentStop.lng != null && Platform.OS !== 'web' && (
+            <TouchableOpacity
+              style={[styles.navigateBtn, { bottom: SHEET_PEEK + insets.bottom + 14 }]}
+              onPress={() => { setArmedStopUuid(null); setNavigating(true); }}
+              testID="button-navigate"
+            >
+              <ThemedText style={styles.navigateBtnText}>{t('tripNav.navigate')}</ThemedText>
+            </TouchableOpacity>
+          )}
           {stopsLoading && (
             <View style={styles.stopsLoading}><ActivityIndicator color="#5469D4" /></View>
           )}
@@ -850,6 +881,12 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 6,
   },
   expenseBtnText: { color: '#111827', fontSize: 13, fontWeight: '700' },
+  navigateBtn: {
+    position: 'absolute', alignSelf: 'center', backgroundColor: '#5469D4', borderRadius: 24,
+    paddingHorizontal: 26, paddingVertical: 13,
+    shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 6,
+  },
+  navigateBtnText: { color: '#fff', fontWeight: '700', fontSize: 16 },
   trackingBtn: {
     position: 'absolute', top: 12, right: 12, backgroundColor: '#111827', borderRadius: 20,
     paddingHorizontal: 14, paddingVertical: 8,

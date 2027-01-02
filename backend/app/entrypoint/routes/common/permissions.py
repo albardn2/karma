@@ -170,6 +170,7 @@ READ_SHAPED_POST_ENDPOINTS = {
     "customer.count_query_in_service_area",
     "task_execution.strategy_pool_preview",
     "service_area.cluster_preview",
+    "workflow_execution.navigation_leg",
 }
 MODULE_SET = set(MODULES)
 ACTION_SET = set(ACTIONS)

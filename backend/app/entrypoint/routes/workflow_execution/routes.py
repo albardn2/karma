@@ -512,6 +512,36 @@ def resort_stops(uuid: str):
 
 
 
+@workflow_execution_blueprint.route("/<string:uuid>/navigation-leg", methods=["POST"])
+@jwt_required()
+@scopes_required(
+    PermissionScope.ADMIN.value,
+    PermissionScope.SUPER_ADMIN.value,
+    PermissionScope.OPERATION_MANAGER.value,
+    PermissionScope.OPERATOR.value,
+    PermissionScope.DRIVER.value,
+    PermissionScope.SALES.value)
+def navigation_leg(uuid: str):
+    """The road from the driver's position to one stop, for the app's driving view.
+
+    Reads only. A POST so the driver's position travels in the body and stays
+    out of access logs.
+    """
+    from app.domains.trip.navigation import road_leg, stop_lonlat
+    from app.dto.workflow_execution import NavigationLegParams
+
+    params = NavigationLegParams(**request.json)
+    with SqlAlchemyUnitOfWork() as uow:
+        workflow_exe = uow.workflow_execution_repository.find_one(uuid=uuid, is_deleted=False)
+        if not workflow_exe:
+            raise NotFoundError(f"workflow_exe not found with uuid: {uuid}")
+        _assert_execution_access(uow, workflow_exe)
+        destination = stop_lonlat(workflow_exe, params.task_execution_uuid)
+    # outside the unit of work on purpose: a slow router must not hold a
+    # database connection while the driver waits
+    return jsonify(road_leg((params.longitude, params.latitude), destination)), 200
+
+
 @workflow_execution_blueprint.route("/<string:uuid>/skip-and-finish", methods=["POST"])
 @jwt_required()
 @scopes_required(
