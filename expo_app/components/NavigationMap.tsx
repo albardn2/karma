@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Linking, Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
-import Svg, { Circle, Path } from 'react-native-svg';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ArrowMarker, FixedArrow } from '@/components/LocationArrow';
 import { ThemedText } from '@/components/ThemedText';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useScreenAwake } from '@/hooks/useScreenAwake';
@@ -47,34 +47,14 @@ const FOLLOW_VIEW = { pitch: 50, zoom: 17.5, altitude: 600 };
 // The router is a shared public server: never ask again sooner than this,
 // whether the last answer failed or the van has left the road.
 const REROUTE_GAP_MS = 20000;
-const POINTER = 52;
 // further than a finger wobbles in a tap
 const DRAG_PX = 12;
-const MAP_HEADING_MS = 200;
 const NO_PATH: LatLng[] = [];
 const WATCH_RESTART_MS = 1500;
+// A van that stops may send no further fix, so "moving" has to run out by itself.
+const MOVING_MS = 3000;
 // one stray fix is not a wrong turn
 const OFF_ROUTE_FIXES = 3;
-
-/** The van: an arrow, or a plain dot while the way it faces is not known. */
-function VanPointer({ known }: { known: boolean }) {
-  return (
-    <Svg width={POINTER} height={POINTER} viewBox="0 0 48 48">
-      <Circle cx={24} cy={24} r={22} fill="#5469D4" fillOpacity={0.18} />
-      {known ? (
-        <Path
-          d="M24 6 L38 39 L24 32 L10 39 Z"
-          fill="#5469D4"
-          stroke="#fff"
-          strokeWidth={3}
-          strokeLinejoin="round"
-        />
-      ) : (
-        <Circle cx={24} cy={24} r={9} fill="#5469D4" stroke="#fff" strokeWidth={3} />
-      )}
-    </Svg>
-  );
-}
 
 /**
  * The driving view: the map stays centred on the van, turned the way it is
@@ -92,8 +72,7 @@ export function NavigationMap({ executionUuid, stop, stopCount, onOpenStop, onCl
   const [fix, setFix] = useState<Fix | null>(null);
   const [heading, setHeading] = useState<number | null>(null);
   const [following, setFollowing] = useState(true);
-  // which way is up on the map once the driver has moved it themselves
-  const [mapHeading, setMapHeading] = useState(0);
+  const [moving, setMoving] = useState(false);
   const touchRef = useRef<{ x: number; y: number } | null>(null);
   const [denied, setDenied] = useState(false);
   const [leg, setLeg] = useState<Leg | null>(null);
@@ -121,6 +100,7 @@ export function NavigationMap({ executionUuid, stop, stopCount, onOpenStop, onCl
     // error, and expo-location ends the watch on any error without a word. Left
     // alone the map freezes for the rest of the drive, so the watch is restarted.
     let restart: ReturnType<typeof setTimeout> | null = null;
+    let parked: ReturnType<typeof setTimeout> | null = null;
     (async () => {
       try {
         const { granted } = await Location.requestForegroundPermissionsAsync();
@@ -132,7 +112,11 @@ export function NavigationMap({ executionUuid, stop, stopCount, onOpenStop, onCl
           ({ coords }) => {
             setFix({ latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy });
             const h = usableHeading(coords.heading, coords.speed);
-            if (h != null) setHeading(h);
+            if (h == null) return;
+            setHeading(h);
+            setMoving(true);
+            if (parked) clearTimeout(parked);
+            parked = setTimeout(() => setMoving(false), MOVING_MS);
           },
           (reason) => {
             if (!stopped) restart = setTimeout(() => setWatchTick((n) => n + 1), WATCH_RESTART_MS);
@@ -148,6 +132,8 @@ export function NavigationMap({ executionUuid, stop, stopCount, onOpenStop, onCl
     return () => {
       stopped = true;
       if (restart) clearTimeout(restart);
+      if (parked) clearTimeout(parked);
+      setMoving(false);
       sub?.remove();
     };
   }, [isFocused, watchTick]);
@@ -210,12 +196,17 @@ export function NavigationMap({ executionUuid, stop, stopCount, onOpenStop, onCl
   const remaining = progress?.remaining;
   // Before the van has moved there is no heading; face along the road instead.
   const facing = heading ?? (remaining ? roadBearing(remaining) : null);
+  // The arrow follows the road travelled while moving, the phone's compass when not: a
+  // car's metal and a phone lying in a cup holder both fool a compass. The map itself
+  // never turns with the compass, or it would spin whenever the phone is picked up.
+  const course = moving ? heading : null;
   useEffect(() => {
     if (!ready || !fix || !following) return;
     mapRef.current?.animateCamera(
       {
         center: { latitude: fix.latitude, longitude: fix.longitude },
-        ...(facing != null ? { heading: facing } : {}),
+        // north until something is known: the arrow is drawn relative to this
+        heading: facing ?? 0,
         // only on entering: nothing changes the zoom or tilt while following
         ...(enterRef.current ? FOLLOW_VIEW : {}),
       },
@@ -223,19 +214,6 @@ export function NavigationMap({ executionUuid, stop, stopCount, onOpenStop, onCl
     );
     enterRef.current = false;
   }, [ready, fix, facing, following]);
-
-  // Only iOS needs it (see the marker below). Read on a timer because the map stops
-  // sending region changes there once two animateCamera calls have overlapped.
-  useEffect(() => {
-    if (following || Platform.OS !== 'ios') return;
-    const read = async () => {
-      const camera = await mapRef.current?.getCamera().catch(() => null);
-      if (camera) setMapHeading(camera.heading);
-    };
-    read();
-    const timer = setInterval(read, MAP_HEADING_MS);
-    return () => clearInterval(timer);
-  }, [following]);
 
   const recentre = () => {
     enterRef.current = true;
@@ -287,28 +265,12 @@ export function NavigationMap({ executionUuid, stop, stopCount, onOpenStop, onCl
           <Marker key={stop.tripStopUuid} coordinate={target} title={stop.customerName} />
         )}
         {fix && !following && (
-          <Marker
-            coordinate={{ latitude: fix.latitude, longitude: fix.longitude }}
-            anchor={{ x: 0.5, y: 0.5 }}
-            zIndex={10}
-            flat
-            // Google turns a flat marker with the map. Apple maps cannot turn a
-            // marker at all, so there the drawing is turned instead.
-            rotation={Platform.OS === 'android' ? (facing ?? 0) : 0}
-          >
-            <View
-              style={
-                Platform.OS === 'ios' && { transform: [{ rotate: `${(facing ?? 0) - mapHeading}deg` }] }
-              }
-            >
-              <VanPointer known={facing != null} />
-            </View>
-          </Marker>
+          <ArrowMarker mapRef={mapRef} at={fix} course={course} fallback={facing} zIndex={10} />
         )}
       </MapView>
 
-      {/* While following, the van is always the middle of the map and its heading
-          always up, so the arrow is fixed there and the map glides under it. A
+      {/* While following, the van is always the middle of the map and its course
+          up, so the arrow is fixed there and the map glides under it. A
           marker would jump ahead on every GPS fix and wait for the map to catch up.
           This layer also takes the touches: an iOS map ignores them while its camera is
           moving, which on the road is nearly always, so a driver could not look around.
@@ -327,7 +289,7 @@ export function NavigationMap({ executionUuid, stop, stopCount, onOpenStop, onCl
           style={[styles.pointer, { bottom: Platform.OS === 'ios' ? insets.bottom : 0 }]}
           testID="nav-pointer"
         >
-          <VanPointer known={facing != null} />
+          <FixedArrow course={course} fallback={facing} up={facing ?? 0} />
         </View>
       )}
 

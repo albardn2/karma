@@ -2,12 +2,14 @@
 import { describe, expect, it } from '@jest/globals';
 import {
   bearing,
+  compassHeading,
   distanceM,
   isOffRoute,
   progressAlong,
   roadBearing,
   roundDistance,
   toPath,
+  turnToward,
   usableHeading,
 } from '../navigation';
 
@@ -93,4 +95,27 @@ it('roundDistance never shows 1000 m', () => {
 it('toPath drops unusable points', () => {
   expect(toPath([[33.5, 36.2], [null, 36], ['x'], [95, 10], [33.6, 36.3]])).toHaveLength(2);
   expect(toPath(undefined)).toEqual([]);
+});
+
+describe('compassHeading', () => {
+  it('prefers true north, and uses magnetic north while that is unknown', () => {
+    expect(compassHeading({ trueHeading: 94, magHeading: 89 })).toBe(94);
+    expect(compassHeading({ trueHeading: 0, magHeading: 355 })).toBe(0);
+    expect(compassHeading({ trueHeading: -1, magHeading: 89 })).toBe(89);
+    expect(compassHeading({ trueHeading: -1, magHeading: -1 })).toBeNull();
+  });
+});
+
+describe('turnToward', () => {
+  it('turns the short way across north', () => {
+    expect(turnToward(350, 10, 0.5)).toBeCloseTo(0);
+    expect(turnToward(10, 350, 0.25)).toBeCloseTo(5);
+    expect(turnToward(5, 345, 0.5)).toBeCloseTo(355);
+  });
+  it('arrives, then stays put', () => {
+    let at = 0;
+    for (let i = 0; i < 30; i++) at = turnToward(at, 200);
+    expect(Math.abs(at - 200)).toBeLessThan(1);
+    expect(turnToward(at, 200)).toBe(at);
+  });
 });
