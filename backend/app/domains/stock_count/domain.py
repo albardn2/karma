@@ -40,8 +40,6 @@ from models.common import (
     PurchaseOrderItem,
     StockCount,
     StockCountLine,
-    VehicleInventory,
-    VehicleInventoryEvent,
     Warehouse,
 )
 
@@ -76,22 +74,6 @@ class StockCountDomain:
             .order_by(Inventory.created_at.asc(), Inventory.uuid.asc())
             .all()
         )
-
-    @staticmethod
-    def _van_balances(uow, material_uuid: str) -> list[float]:
-        return [float(q or 0) for (q,) in (
-            uow.session.query(func.sum(VehicleInventoryEvent.quantity))
-            .join(VehicleInventory, VehicleInventory.uuid == VehicleInventoryEvent.vehicle_inventory_uuid)
-            .filter(
-                VehicleInventory.account_uuid == uow.account_uuid,
-                VehicleInventoryEvent.account_uuid == uow.account_uuid,
-                VehicleInventory.is_deleted.is_(False),
-                VehicleInventoryEvent.is_deleted.is_(False),
-                VehicleInventory.material_uuid == material_uuid,
-            )
-            .group_by(VehicleInventory.uuid)
-            .all()
-        )]
 
     @staticmethod
     def _held_in(uow, material_uuids: list[str]) -> dict[str, dict[str, str]]:
@@ -260,15 +242,11 @@ class StockCountDomain:
             if "notes" in entry.model_fields_set:
                 line.notes = entry.notes
             if entry.counted_quantity is None:
-                line.counted_at = line.counted_by_uuid = line.system_quantity = line.vehicle_quantity = None
-                line.vehicle_negative = False
+                line.counted_at = line.counted_by_uuid = line.system_quantity = None
                 continue
-            vans = StockCountDomain._van_balances(uow, line.material_uuid)
             line.counted_at = datetime.utcnow()
             line.counted_by_uuid = user_uuid
             line.system_quantity = float(sum(l.quantity for l in StockCountDomain._lots(uow, line.material_uuid)))
-            line.vehicle_quantity = sum(vans)
-            line.vehicle_negative = any(v < -EPS for v in vans)
         uow.session.flush()
         return count
 
@@ -325,9 +303,17 @@ class StockCountDomain:
         return count
 
     @staticmethod
+    def _vans(count: StockCount, line: StockCountLine) -> float:
+        """What was on vans and taken off the expected quantity. Only counts posted
+        before 2027-01-02 did that; their figures have to keep matching what they booked."""
+        return 0.0 if count.status == StockCountStatus.OPEN.value else line.vehicle_quantity or 0.0
+
+    @staticmethod
     def _plan(uow, line: StockCountLine, ctx: dict) -> tuple[float, Allocation, dict[str, Optional[float]]]:
         """The line's difference, how it lands on the lots, and those lots' costs."""
-        difference = line.counted_quantity - (line.system_quantity - line.vehicle_quantity)
+        # The warehouse's books only, whatever is on vans (owner's decision, 2027-01-02).
+        # Loading a van does not leave these books, only a sale does: see DEFERRED.md.
+        difference = line.counted_quantity - line.system_quantity
         # a lot that arrived after the count was not on the shelf that was counted
         lots = [l for l in StockCountDomain._lots(uow, line.material_uuid) if l.created_at <= line.counted_at]
         costs = {
@@ -341,12 +327,12 @@ class StockCountDomain:
     def _review_line(uow, count, line, material, held, estimated, ctx) -> ReviewLine:
         out = ReviewLine(
             **StockCountDomain._line_fields(count, line, material, held),
-            system_quantity=line.system_quantity, vehicle_quantity=line.vehicle_quantity,
+            system_quantity=line.system_quantity, vehicle_quantity=StockCountDomain._vans(count, line) or None,
             reason=line.reason, entered_cost_per_unit=line.cost_per_unit, entered_currency=line.currency,
         )
         if line.counted_quantity is None or line.is_skipped:
             return out
-        out.expected_quantity = line.system_quantity - line.vehicle_quantity
+        out.expected_quantity = line.system_quantity - StockCountDomain._vans(count, line)
         out.difference = line.counted_quantity - out.expected_quantity
 
         if count.status == StockCountStatus.OPEN.value:
@@ -366,8 +352,6 @@ class StockCountDomain:
                                            if p.created_at <= line.counted_at]
             if out.estimated_process_uuids:
                 out.problems.append("estimated_batch")
-            if line.vehicle_negative:
-                out.problems.append("negative_van")
             if line.reason is None and abs(out.difference) > max(REASON_THRESHOLD * abs(out.expected_quantity), EPS):
                 out.problems.append("needs_reason")
         else:
@@ -405,7 +389,6 @@ class StockCountDomain:
 
     PROBLEMS = {
         "estimated_batch": "has a batch whose output is still estimated; finalize it or skip the material",
-        "negative_van": "a van showed less than zero; correct the van, then count it again",
         "needs_reason": "needs a reason",
         "needs_cost": "needs a cost for the stock found",
         "recount": "its stock changed since; count it again",
@@ -438,6 +421,8 @@ class StockCountDomain:
             if line.counted_quantity is None or line.is_skipped:
                 continue
             _, plan, _ = StockCountDomain._plan(uow, line, ctx)
+            # entered before vans were left out of counts, so not part of this difference
+            line.vehicle_quantity = None
             # dated when the shelf was counted: a December count posted in January is December's loss
             common = dict(material_uuid=line.material_uuid, event_type=InventoryEventType.STOCK_COUNT,
                           reason=line.reason, user_uuid=user_uuid, at=line.counted_at, line_uuid=line.uuid,

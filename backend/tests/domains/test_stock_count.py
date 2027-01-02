@@ -157,15 +157,15 @@ def test_people_counting_never_see_the_expected_quantity(db):
     assert not {"system_quantity", "expected_quantity", "difference", "value"} & set(dump)
 
 
-def test_the_spec_example_with_vans(db):
+def test_what_is_on_vans_does_not_change_the_difference(db):
     db.lot("a", "cheese", 120, cost=11.11)
     db.lot("b", "raw", 800, cost=2)
     db.van("cheese", 10, "v1")
     db.van("cheese", 5, "v2")
     c = start(db, "cheese", "raw")
-    enter(db, c, cheese=102, raw=806)
+    enter(db, c, cheese=117, raw=806)
     l = review(db, c, "cheese")
-    assert (l.system_quantity, l.vehicle_quantity, l.expected_quantity, l.difference) == (120, 15, 105, -3)
+    assert (l.system_quantity, l.vehicle_quantity, l.expected_quantity, l.difference) == (120, None, 120, -3)
     assert l.value == pytest.approx(-33.33) and l.cost_per_unit == pytest.approx(11.11)
     assert review(db, c, "raw").value == pytest.approx(12)
 
@@ -174,7 +174,7 @@ def test_posting_corrects_the_stock_and_not_the_unit_cost(db):
     db.lot("a", "cheese", 120, cost=11.11)
     db.van("cheese", 15)
     counted(db, "cheese", 102, "damaged")
-    assert db.on_hand("a") == pytest.approx(117)  # 102 on the shelf + 15 on the van
+    assert db.on_hand("a") == pytest.approx(102)  # the shelf, whatever the van holds
     assert db.cost("a") == pytest.approx(11.11)
     e = db.s.query(InventoryEvent).filter_by(event_type="stock_count").one()
     assert (e.reason, e.created_by_uuid, e.affect_original) == ("damaged", "boss", False)
@@ -295,17 +295,42 @@ def test_a_batch_started_after_the_count_does_not_block_it(db):
     BatchOutputDomain.finalize(db.uow, p.uuid, [ActualOutput(material_uuid="cheese", quantity=90)], "u")
 
 
-def test_an_overdrawn_van_blocks_until_corrected_and_recounted(db):
+def test_an_overdrawn_van_does_not_hold_up_a_count(db):
     db.lot("a", "raw", 100, cost=1)
-    db.van("raw", -5, "v1")
-    db.van("raw", 5, "v2")  # the total looks fine, one van does not
+    db.van("raw", -5)
     c = start(db, "raw")
     enter(db, c, raw=100)
-    assert review(db, c, "raw").problems == ["negative_van"]
-    db.van("raw", 5, "v1")
-    assert review(db, c, "raw").problems == ["negative_van"]
-    enter(db, c, raw=95)
     assert review(db, c, "raw").problems == []
+
+
+def _with_the_old_van_figure(db, count, vans):
+    """A line entered while counts still took vans off the expected quantity."""
+    line = db.s.query(StockCountLine).filter_by(stock_count_uuid=count.uuid).one()
+    line.vehicle_quantity, line.vehicle_negative = vans, True
+    db.s.flush()
+
+
+def test_a_count_open_when_the_van_rule_changed_follows_the_new_one(db):
+    # the reported count: 25 on the shelf, books at -6, 25 on vans; it said +56
+    db.lot("a", "raw", 10, cost=1)
+    db.sell("a", 16)
+    c = start(db, "raw")
+    enter(db, c, raw=25)
+    _with_the_old_van_figure(db, c, 25)
+    Count.annotate(db.uow, c.uuid, [ReviewEntry(line_uuid=review(db, c, "raw").uuid, reason="entry_mistake")])
+    l = review(db, c, "raw")
+    assert (l.vehicle_quantity, l.expected_quantity, l.difference, l.problems) == (None, -6, 31, [])
+    Count.post(db.uow, c.uuid, "u")
+    assert db.on_hand("a") == pytest.approx(25)
+    assert review(db, c, "raw").difference == pytest.approx(31)
+
+
+def test_a_count_posted_under_the_old_van_rule_still_shows_what_it_booked(db):
+    db.lot("a", "raw", 100, cost=1)
+    c = counted(db, "raw", 90, "damaged")
+    _with_the_old_van_figure(db, c, 15)
+    l = review(db, c, "raw")
+    assert (l.vehicle_quantity, l.expected_quantity, l.difference) == (15, 85, 5)
 
 
 def test_a_skipped_material_does_not_hold_up_the_rest(db):

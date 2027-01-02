@@ -10,6 +10,8 @@ Mark shipped items with ~~strikethrough~~ + **DONE** rather than deleting them, 
 
 - **Stock is counted for the whole company, not per warehouse.** A material held in several warehouses is counted in all of them together, because sales draw from the oldest lot wherever it is and there is no warehouse transfer. See [stock_count/domain.py](backend/app/domains/stock_count/domain.py). Per-warehouse counts need transfers first. **Large lift.**
 
+- **Counts ignore what is on vans** (owner's decision, 2027-01-02). Posting sets the warehouse's books to what was counted there. Loading a van does not take stock out of those books, only the sale does, so goods that were on a van during the count are taken off twice: once by the count, once when they are sold. Until loading moves stock from the warehouse to the van, count when the vans are empty or add what they carry. See [stock_count/domain.py](backend/app/domains/stock_count/domain.py). **Large lift.**
+
 - **The Inventory page still shows book quantities to the people who count.** The count screens hide the expected quantity, but operators and warehouse keepers can read it on the Inventory page. Hiding it there would take away a page they use daily. **Small lift, needs a decision.**
 
 - **Batches created by a workflow start as Final.** Only the two create-batch screens send `output_status`; the workflow path keeps the API default. An admin can reopen one to correct it. **Small lift.**

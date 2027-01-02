@@ -1894,8 +1894,9 @@ class StockCountLine(Base):
     counted_by_uuid = Column(String(36), ForeignKey('user.uuid', name="fk_stock_count_line_counted_by_uuid"),
                              nullable=True)
     system_quantity = Column(Float, nullable=True)  # books at counted_at, every lot
-    vehicle_quantity = Column(Float, nullable=True)  # the part of it on vans at counted_at
-    vehicle_negative = Column(Boolean, nullable=False, default=False)  # some van was overdrawn at counted_at
+    # no longer written: counts ignore vans since 2027-01-02. Kept for the ones posted before.
+    vehicle_quantity = Column(Float, nullable=True)
+    vehicle_negative = Column(Boolean, nullable=False, default=False)
     is_skipped = Column(Boolean, nullable=False, default=False)
     reason = Column(String(40), nullable=True)
     notes = Column(Text, nullable=True)
