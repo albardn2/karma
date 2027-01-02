@@ -1,0 +1,20 @@
+# Website PROD stack, on the website's own droplet (not an ERP server).
+# One container: Caddy serves the built site and handles TLS for karma-grp.com.
+services:
+  web:
+    image: ghcr.io/albardn2/karma-website:latest-prod
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_HOST: karma-grp.com
+      WWW_HOST: www.karma-grp.com
+      EMAIL: info@karma-grp.com
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

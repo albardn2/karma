@@ -1,0 +1,53 @@
+name: CI – Website
+
+# Public website (website/): build the pages, run the checks and build the
+# image on every PR that touches it. Nothing is pushed or deployed here.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'website/**'
+      - '.github/workflows/website-ci.yml'
+      - '.github/workflows/website-prod-deploy.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build & check website
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Standard library only: no install step.
+      - name: Build pages
+        run: python3 src/build.py
+
+      - name: Check pages (headings, images, structured data, links)
+        run: python3 src/check.py
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image (not pushed)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./website
+          file: ./website/Dockerfile
+          push: false
+          load: true
+          tags: karma-website:ci
+
+      # Caddy only reads its config when it starts, so run the image and request
+      # real pages. Same script as the local test (website/scripts/docker-test.sh).
+      - name: Smoke test the image
+        run: SKIP_BUILD=1 IMAGE=karma-website:ci scripts/docker-test.sh

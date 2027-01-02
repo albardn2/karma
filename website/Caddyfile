@@ -1,0 +1,60 @@
+{
+	email {$EMAIL:info@karma-grp.com}
+}
+
+# www goes to the bare domain, keeping the path. Locally this is a plain-http
+# placeholder so the file still loads without a real domain.
+{$WWW_HOST:http://www.localhost} {
+	redir https://{$SITE_HOST}{uri} permanent
+}
+
+# The site. SITE_HOST is karma-grp.com in prod; unset, it serves plain http on :80.
+{$SITE_HOST::80} {
+	root * /srv
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		-Server
+	}
+
+	# Asset URLs carry ?v=<content hash> (see bust() in src/build.py), so a
+	# changed file always gets a new URL and can be cached for a year.
+	@versioned {
+		path /assets/*
+		query v=*
+	}
+	header @versioned Cache-Control "public, max-age=31536000, immutable"
+	@pages path *.html */ /
+	header @pages Cache-Control "public, max-age=300"
+	# Arabic text in llms.txt needs an explicit charset.
+	header /llms.txt Content-Type "text/plain; charset=utf-8"
+
+	# Old Replit site addresses. Its only real pages were / and /ar/ (kept as is),
+	# but it answered every path with the home page, so these may have been
+	# linked or bookmarked. Send them to the matching section instead of a 404.
+	@old_about path /about /about/
+	redir @old_about /#mrnuts permanent
+	@old_products path /products /products/
+	redir @old_products /#products permanent
+	@old_contact path /contact /contact/
+	redir @old_contact /#contact permanent
+	@old_home path /en /en/ /home /home/ /blog /blog/
+	redir @old_home / permanent
+
+	file_server
+
+	# Unknown URLs get the matching-language 404 page, still with status 404.
+	handle_errors 404 {
+		handle /ar/* {
+			rewrite * /ar/404.html
+			file_server
+		}
+		handle {
+			rewrite * /404.html
+			file_server
+		}
+	}
+}
