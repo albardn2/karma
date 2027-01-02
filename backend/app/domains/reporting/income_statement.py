@@ -25,6 +25,10 @@ purchase-based statement (2026-12-26):
                       with no known cost yet, or stock added by hand. Machinery
                       and vehicles bought on a PO are fixed assets, not stock,
                       and are left out of purchases.
+  Stock losses ...... what counts and write-offs found missing (negative) or
+    and gains         extra (positive), at the lots' cost, part of cost of sales.
+                      Quantities corrected by hand before counts existed
+                      are not here; they stay in the reconciliation difference.
   Operating expenses  one line per expense category, salaries included
                       when booked as an expense. The lines follow ExpenseCategory,
                       so a category added there appears here on its own. An
@@ -68,6 +72,7 @@ PERIODS = ("this", "last", "ytd")
 
 # bought on a PO but capital, not cost of sales
 FIXED_ASSET_TYPES = (MaterialType.MACHINERY_AND_EQUIPMENT.value, MaterialType.VEHICLE.value)
+STOCK_DIFF_EVENTS = ("stock_count", "write_off")
 OTHER_CATEGORY = ExpenseCategory.OTHER.value
 
 L = {
@@ -76,6 +81,8 @@ L = {
     "net_sales": {"en": "Net sales", "ar": "صافي المبيعات"},
     "cost_of_sales": {"en": "Cost of sales", "ar": "تكلفة المبيعات"},
     "cogs": {"en": "Cost of goods sold", "ar": "تكلفة البضاعة المباعة"},
+    "stock_diff": {"en": "Stock losses and gains", "ar": "خسائر ومكاسب المخزون"},
+    "recon_diff": {"en": "Stock losses and gains (above)", "ar": "خسائر ومكاسب المخزون (أعلاه)"},
     "recon": {"en": "Cost of sales reconciliation", "ar": "مطابقة تكلفة المبيعات"},
     "opening": {"en": "Opening inventory", "ar": "مخزون أول المدة"},
     "purchases": {"en": "Plus: purchases received", "ar": "يُضاف: المشتريات المستلمة"},
@@ -107,6 +114,17 @@ CATEGORY_LABELS = {
     "other": {"en": "Other", "ar": "أخرى"},
     "employee_salaries": {"en": "Employee salaries", "ar": "رواتب الموظفين"},
     "fuel": {"en": "Fuel", "ar": "وقود"},
+}
+
+
+REASON_LABELS = {
+    "damaged": {"en": "Damaged", "ar": "تالف"},
+    "expired": {"en": "Expired", "ar": "منتهي الصلاحية"},
+    "sample_or_gift": {"en": "Sample or gift", "ar": "عينة أو هدية"},
+    "failed_batch": {"en": "Failed batch", "ar": "دفعة فاشلة"},
+    "theft_or_missing": {"en": "Theft or missing", "ar": "سرقة أو نقص"},
+    "entry_mistake": {"en": "Entry mistake", "ar": "خطأ في الإدخال"},
+    "unknown": {"en": "Unknown reason", "ar": "سبب غير معروف"},
 }
 
 
@@ -307,6 +325,36 @@ def _manual_stock(uow, b: _Buckets, cost_ctx: dict, start: datetime, cutoff: dat
             b.add_dated("manual_in", at, float(qty) * cost, ("m:" + mu, {"en": name, "ar": name}, None))
 
 
+def _stock_differences(uow, b: _Buckets, cost_ctx: dict, start: datetime, cutoff: datetime) -> None:
+    """Counts and write-offs, on the day the shelf was counted, at each lot's
+    cost: a loss is a cost (negative), stock found reduces it."""
+    from models.common import InventoryEvent
+
+    acct = uow.account_uuid
+    rows = (
+        uow.session.query(InventoryEvent.inventory_uuid, InventoryEvent.quantity, InventoryEvent.created_at,
+                          InventoryEvent.reason, Material.uuid, Material.name)
+        .join(Material, Material.uuid == InventoryEvent.material_uuid)
+        .filter(
+            InventoryEvent.account_uuid == acct,
+            Material.account_uuid == acct,
+            InventoryEvent.is_deleted.is_(False),
+            InventoryEvent.event_type.in_(STOCK_DIFF_EVENTS),
+            Material.type.notin_(FIXED_ASSET_TYPES),
+            InventoryEvent.created_at >= start,
+            InventoryEvent.created_at < cutoff,
+        )
+        .all()
+    )
+    for lot, qty, at, reason, mu, name in rows:
+        cost, _ = InventoryDomain._lot_cost_and_quantity(uow=uow, inventory_uuid=lot, ctx=cost_ctx)
+        if cost is None:
+            continue
+        why = REASON_LABELS.get(reason, REASON_LABELS["unknown"])
+        label = {k: f"{name}: {v}" for k, v in why.items()}
+        b.add_dated("stock_diff", at, float(qty) * cost, (f"m:{mu}:{reason}", label, None))
+
+
 def _expenses(uow, b: _Buckets, money: _Money, start: datetime, cutoff: datetime) -> None:
     for amount, ccy, at, category in (
         uow.session.query(Expense.amount, Expense.currency, Expense.created_at, Expense.category)
@@ -329,7 +377,8 @@ def layout() -> list[tuple]:
         ("subtotal", "net_sales", ["gross_sales"]),
         ("header", "cost_of_sales"),
         ("line", "cogs", L["cogs"]),
-        ("subtotal", "gross_profit", ["net_sales", "cogs"]),
+        ("line", "stock_diff", L["stock_diff"]),
+        ("subtotal", "gross_profit", ["net_sales", "cogs", "stock_diff"]),
         ("header", "opex"),
         *opex,
         ("subtotal", "total_opex", [k for _, k, _ in opex]),
@@ -391,7 +440,8 @@ def reconciliation(b: _Buckets, stock: dict[date, float]) -> list[dict]:
     manual_in = {p: _r(b.lines["manual_in"][p]) for p in PERIODS}
     implied = {p: _r(opening[p] + purchases[p] + manual_in[p] + closing[p]) for p in PERIODS}
     traced = {p: _r(-b.lines["cogs"][p]) for p in PERIODS}
-    diff = {p: _r(implied[p] - traced[p]) for p in PERIODS}
+    lost = {p: _r(-b.lines["stock_diff"][p]) for p in PERIODS}
+    diff = {p: _r(implied[p] - traced[p] - lost[p]) for p in PERIODS}
     def kids(line):
         out = [
             {"label": c["label"], "group": None, "group_key": None, "pct": None,
@@ -413,6 +463,7 @@ def reconciliation(b: _Buckets, stock: dict[date, float]) -> list[dict]:
         ln("closing", "line", closing),
         ln("implied", "subtotal", implied),
         ln("traced", "line", traced),
+        ln("recon_diff", "line", lost),
         ln("difference", "subtotal", diff),
     ]
 
@@ -424,11 +475,13 @@ def operating_profit_between(uow, *, date_from: date, date_to: date, target: Cur
     money = _Money(uow, target)
     start = datetime.combine(date_from, time.min)
     cutoff = datetime.combine(date_to + timedelta(days=1), time.min)
-    uncosted = _sales(uow, b, target, [], InventoryDomain.new_cost_context(currency=target))
+    cost_ctx = InventoryDomain.new_cost_context(currency=target)
+    uncosted = _sales(uow, b, target, [], cost_ctx)
+    _stock_differences(uow, b, cost_ctx, start, cutoff)
     _debit_notes(uow, b, money, start, cutoff)
     _expenses(uow, b, money, start, cutoff)
     sales = b.lines["gross_sales"]["ytd"]
-    cost = -b.lines["cogs"]["ytd"]
+    cost = -b.lines["cogs"]["ytd"] - b.lines["stock_diff"]["ytd"]
     expenses = -sum(v["ytd"] for k, v in b.lines.items() if k.startswith("x:"))
     return sales - cost - expenses, {
         "from": date_from.isoformat(),
@@ -455,6 +508,7 @@ def build_income_statement(uow, *, month: date, target: Currency, today: Optiona
     _debit_notes(uow, b, money, start, cutoff)
     _purchases(uow, b, money, start, cutoff)
     _manual_stock(uow, b, cost_ctx, start, cutoff)
+    _stock_differences(uow, b, cost_ctx, start, cutoff)
     _expenses(uow, b, money, start, cutoff)
     lines = assemble(b)
 
@@ -502,7 +556,7 @@ def build_income_statement(uow, *, month: date, target: Currency, today: Optiona
         "periods": iso,
         "lines": lines,
         "uncosted_sales": {p: _r(v) for p, v in uncosted_sales.items()},
-        "stock": stock_note,
+        "stock": {**stock_note, "estimated_lots": len(InventoryDomain.estimated_lots(uow, cost_ctx))},
         "columns": [
             _col("line", "text", "Line", "البند"),
             _col("this", "money", f"This month ({iso['this']['from']} – {iso['this']['to']})",

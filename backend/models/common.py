@@ -1692,6 +1692,15 @@ class Process(Base):
     is_deleted = Column(Boolean, default=False)
     data = Column(MutableDict.as_mutable(JSONB), default=dict)
     workflow_execution_uuid = Column(String(36), ForeignKey("workflow_execution.uuid"), nullable=True)
+    # "estimated" until the real output is measured, then "final". A lot's cost is
+    # ingredients / output, so an estimate left alone keeps the wrong unit cost.
+    output_status = Column(String(20), nullable=False, default="final", server_default="final")
+    # the outputs as first estimated, kept after they are corrected
+    estimated_outputs = Column(JSONB, nullable=True)
+    # one entry per change: {action, at, by_uuid, by_name, outputs}
+    output_history = Column(JSONB, nullable=True)
+    finalized_at = Column(DateTime, nullable=True)
+    finalized_by_uuid = Column(String(36), ForeignKey('user.uuid', name="fk_process_finalized_by_uuid"), nullable=True)
 
     # relations
     inventory_events = relationship("InventoryEvent", back_populates="process")
@@ -1820,6 +1829,11 @@ class InventoryEvent(Base):
     cost_per_unit = Column(Float, nullable=True)
     currency = Column(String(120), nullable=True)
     affect_original = Column(Boolean, default=False)  # whether to affect the original quantity or not
+    # why stock was lost or found (StockReason); only counts and write-offs set it
+    reason = Column(String(40), nullable=True)
+    stock_count_line_uuid = Column(
+        String(36), ForeignKey("stock_count_line.uuid", name="fk_inventory_event_stock_count_line_uuid"),
+        nullable=True, index=True)
 
     # relations
     inventory = relationship("Inventory", back_populates="inventory_events")
@@ -1829,12 +1843,72 @@ class InventoryEvent(Base):
     debit_note_item = relationship("DebitNoteItem", back_populates="inventory_events")
     credit_note_item = relationship("CreditNoteItem", back_populates="inventory_events")
     material = relationship("Material", back_populates="inventory_events")
+    stock_count_line = relationship("StockCountLine")
 
     def __repr__(self):
         return (
             f"<InventoryEvent(uuid={self.uuid}, inventory_uuid={self.inventory_uuid}, "
             f"event_type={self.event_type}, quantity={self.quantity})>"
         )
+
+
+class StockCount(Base):
+    """One physical count: open while people enter quantities, then posted."""
+    __tablename__ = "stock_count"
+
+    uuid = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    account_uuid = Column(String(36), ForeignKey('account.uuid', name="fk_stock_count_account_uuid"),
+                          nullable=False, index=True)
+    created_by_uuid = Column(String(36), ForeignKey('user.uuid', name="fk_stock_count_created_by_uuid"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    warehouse_uuid = Column(String(36), ForeignKey("warehouse.uuid", name="fk_stock_count_warehouse_uuid"),
+                            nullable=False)
+    status = Column(String(20), nullable=False, default="open")  # open, posted, reversed, cancelled
+    notes = Column(Text, nullable=True)
+    posted_at = Column(DateTime, nullable=True)
+    posted_by_uuid = Column(String(36), ForeignKey('user.uuid', name="fk_stock_count_posted_by_uuid"), nullable=True)
+    reversed_at = Column(DateTime, nullable=True)
+    reversed_by_uuid = Column(String(36), ForeignKey('user.uuid', name="fk_stock_count_reversed_by_uuid"), nullable=True)
+    is_deleted = Column(Boolean, default=False, nullable=False)
+
+    warehouse = relationship("Warehouse")
+    created_by = relationship("User", foreign_keys=[created_by_uuid])
+    posted_by = relationship("User", foreign_keys=[posted_by_uuid])
+    lines = relationship("StockCountLine", back_populates="stock_count")
+
+
+class StockCountLine(Base):
+    """One material in a count. What the books said is captured when the
+    quantity is entered, so sales made after the count do not look like a loss."""
+    __tablename__ = "stock_count_line"
+
+    uuid = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    account_uuid = Column(String(36), ForeignKey('account.uuid', name="fk_stock_count_line_account_uuid"),
+                          nullable=False, index=True)
+    stock_count_uuid = Column(String(36), ForeignKey("stock_count.uuid", name="fk_stock_count_line_stock_count_uuid"),
+                              nullable=False, index=True)
+    material_uuid = Column(String(36), ForeignKey("material.uuid", name="fk_stock_count_line_material_uuid"),
+                           nullable=False, index=True)
+    counted_quantity = Column(Float, nullable=True)  # null = not counted; zero has to be typed
+    counted_at = Column(DateTime, nullable=True)
+    counted_by_uuid = Column(String(36), ForeignKey('user.uuid', name="fk_stock_count_line_counted_by_uuid"),
+                             nullable=True)
+    system_quantity = Column(Float, nullable=True)  # books at counted_at, every lot
+    vehicle_quantity = Column(Float, nullable=True)  # the part of it on vans at counted_at
+    vehicle_negative = Column(Boolean, nullable=False, default=False)  # some van was overdrawn at counted_at
+    is_skipped = Column(Boolean, nullable=False, default=False)
+    reason = Column(String(40), nullable=True)
+    notes = Column(Text, nullable=True)
+    # typed when stock is found and no lot of the material has a known cost
+    cost_per_unit = Column(Float, nullable=True)
+    currency = Column(String(120), nullable=True)
+
+    stock_count = relationship("StockCount", back_populates="lines")
+    material = relationship("Material")
+
+    __table_args__ = (
+        UniqueConstraint("stock_count_uuid", "material_uuid", name="uq_stock_count_line_count_material"),
+    )
 
 
 # ------------------------------

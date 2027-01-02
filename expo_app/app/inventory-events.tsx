@@ -15,6 +15,7 @@ interface InventoryEvent {
   quantity: number;
   created_at: string;
   notes?: string | null;
+  reason?: string | null;
   cost_per_unit?: number | null;
   currency?: string | null;
   /** true on a receipt, false on a correction — why zeroing a lot preserves its cost */
@@ -28,7 +29,7 @@ interface InventoryEvent {
  * whole content of a row, so it is rendered explicitly with a leading + and
  * coloured, rather than shown as a bare number that reads as a quantity on hand.
  *
- * All seven event types are offered as chips. They used to be four, on the reasoning
+ * Every event type is offered as a chip. They used to be four, on the reasoning
  * that seven do not fit a phone — but the chip row scrolls sideways with an arrow now,
  * so the constraint is gone and a type absent from today's data is not absent forever.
  *
@@ -57,6 +58,8 @@ export default function InventoryEventsScreen() {
           { id: 'po', label: tef('purchase_order'), params: { event_type: 'purchase_order' } },
           { id: 'process', label: tef('process'), params: { event_type: 'process' } },
           { id: 'manual', label: tef('manual'), params: { event_type: 'manual' } },
+          { id: 'stock_count', label: tef('stock_count'), params: { event_type: 'stock_count' } },
+          { id: 'write_off', label: tef('write_off'), params: { event_type: 'write_off' } },
           { id: 'transfer', label: tef('transfer'), params: { event_type: 'transfer' } },
           { id: 'return', label: tef('return'), params: { event_type: 'return' } },
           { id: 'adjustment', label: tef('adjustment'), params: { event_type: 'adjustment' } },
@@ -85,6 +88,7 @@ export default function InventoryEventsScreen() {
                   {/* the time matters: without it, a day's worth of movements on one
                       material are indistinguishable rows */}
                   {formatMonthDayTime(parseTs(e.created_at))}
+                  {e.reason ? ` · ${t(`stockReason.${e.reason}`)}` : ''}
                   {e.cost_per_unit != null
                     ? ` · ${money(e.cost_per_unit, e.currency)}`
                     : ''}

@@ -3,6 +3,7 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ThemedText } from '@/components/ThemedText';
 import { ModuleListScreen } from '@/components/ModuleListScreen';
+import { OutputStatusBadge } from '@/components/BatchOutput';
 import { BottomNavigation } from '@/components/layout/BottomNavigation';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -16,6 +17,7 @@ interface ProcessRow {
   notes?: string | null;
   created_at: string;
   workflow_execution_uuid?: string | null;
+  output_status?: string | null;
   data?: {
     inputs?: unknown[];
     outputs?: unknown[];
@@ -33,7 +35,7 @@ interface ProcessRow {
  * the shortfall shown while the amount is typed and the consequences stated before the
  * write. See app/processes/create.tsx.
  *
- * There is no text search. ProcessListParams permits uuid, type, start_date, end_date,
+ * There is no text search. ProcessListParams permits uuid, type, output_status, start_date, end_date,
  * created_by_uuid, page and per_page and nothing else, so `searchParam` is omitted
  * rather than pointed at a param that would 422 every request. Filtering is by `type`,
  * whose values come from the closed enum at GET /process/types.
@@ -57,8 +59,8 @@ export default function ProcessesScreen() {
   }, []);
 
   /**
-   * Only params ProcessListParams actually declares: type, start_date, end_date,
-   * created_by_uuid, uuid, page, per_page. It is extra="forbid", so an invented filter
+   * Only params ProcessListParams actually declares: type, output_status, start_date,
+   * end_date, created_by_uuid, uuid, page, per_page. It is extra="forbid", so an invented filter
    * would 422 the whole request rather than being ignored — which is why there is still
    * no text search here.
    *
@@ -71,6 +73,7 @@ export default function ProcessesScreen() {
       return d.toISOString().replace(/\.\d+Z$/, '').replace(/Z$/, '');
     };
     const out: Array<{ id: string; label: string; params: Record<string, string> }> = [
+      { id: '__estimated', label: t('batchOutput.estimated'), params: { output_status: 'estimated' } },
       { id: '__30d', label: t('processes.filter30d'), params: { start_date: since(30) } },
       { id: '__90d', label: t('processes.filter90d'), params: { start_date: since(90) } },
     ];
@@ -115,9 +118,14 @@ export default function ProcessesScreen() {
                 </ThemedText>
               )}
             </View>
-            <ThemedText style={styles.when}>
-              {p.created_at ? formatNumericDate(parseTs(p.created_at)) : ''}
-            </ThemedText>
+            <View style={styles.rowRight}>
+              <ThemedText style={styles.when}>
+                {p.created_at ? formatNumericDate(parseTs(p.created_at)) : ''}
+              </ThemedText>
+              {p.output_status === 'estimated' && (
+                <OutputStatusBadge status={p.output_status} createdAt={p.created_at} />
+              )}
+            </View>
           </TouchableOpacity>
         )}
       />
@@ -130,6 +138,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
   rowLeft: { flex: 1 },
+  rowRight: { alignItems: 'flex-end', gap: 4 },
   type: { fontSize: 15, fontWeight: '600', color: '#1f2937' },
   meta: { fontSize: 12, opacity: 0.6, marginTop: 2 },
   notes: { fontSize: 11, opacity: 0.5, marginTop: 2 },

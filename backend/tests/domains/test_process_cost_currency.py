@@ -41,7 +41,8 @@ STORED_DATA = {
 
 
 def make_process() -> ProcessModel:
-    p = ProcessModel(uuid="proc-1", type="palm_oil_preparation", notes=None, data=copy.deepcopy(STORED_DATA))
+    p = ProcessModel(uuid="proc-1", type="palm_oil_preparation", notes=None, data=copy.deepcopy(STORED_DATA),
+                     output_status="final")
     object.__setattr__(p, "is_deleted", False)
     object.__setattr__(p, "created_at", datetime(2026, 11, 2, 9, 0, 0))
     object.__setattr__(p, "created_by_uuid", None)

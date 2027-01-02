@@ -5,6 +5,7 @@ from datetime import datetime
 from app.dto.utc_datetime import UtcDateTime
 from app.entrypoint.routes.common.errors import BadRequestError
 from app.dto.common_enums import Currency
+from app.dto.stock_reason import StockReason
 
 
 class InventoryEventType(str, Enum):
@@ -15,6 +16,8 @@ class InventoryEventType(str, Enum):
     RETURN = "return"
     ADJUSTMENT = "adjustment"
     MANUAL = "manual"
+    STOCK_COUNT = "stock_count"
+    WRITE_OFF = "write_off"
 
 
 
@@ -76,6 +79,11 @@ class InventoryEventRead(InventoryEventBase):
     material_uuid: str
     created_at: UtcDateTime
     is_deleted: bool
+    reason: Optional[StockReason] = None
+    stock_count_line_uuid: Optional[str] = None
+    stock_count_uuid: Optional[str] = Field(
+        None,
+        validation_alias=AliasChoices("stock_count_uuid", AliasPath("stock_count_line", "stock_count_uuid")))
     material_name: Optional[str] = Field(
         None,
         validation_alias=AliasChoices("material_name", AliasPath("material", "name")))

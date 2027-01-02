@@ -6,8 +6,10 @@ export const en: Record<string, string> = {
   'inventoryEvents.emptyTitle': 'No inventory events found',
   'inventoryEvents.emptyFiltered':
     'No inventory events match your current filters. Try adjusting your search criteria.',
+  'inventoryEvents.readOnly': 'Stock history cannot be edited. To correct a quantity, use a stock count, or change the purchase order, batch or order this came from.',
+  'inventoryEvents.openSource': 'Open what caused this',
   'inventoryEvents.emptyDefault':
-    'Get started by adding your first inventory event to track inventory changes.',
+    'Purchases, batches, sales and stock counts will appear here.',
   'inventoryEvents.eventId': 'Event ID: {id}',
   'inventoryEvents.material': 'Material',
   'inventoryEvents.costPerUnit': 'Cost per Unit',
@@ -84,8 +86,10 @@ export const ar: Record<string, string> = {
   'inventoryEvents.emptyTitle': 'لا توجد حركات مخزون',
   'inventoryEvents.emptyFiltered':
     'لا توجد حركات مخزون مطابقة لعوامل التصفية الحالية. حاول تعديل معايير البحث.',
+  'inventoryEvents.readOnly': 'لا يمكن تعديل سجل المخزون. لتصحيح كمية استخدم جرد المخزون، أو عدّل طلب الشراء أو الدفعة أو الطلب الذي جاءت منه الحركة.',
+  'inventoryEvents.openSource': 'فتح مصدر الحركة',
   'inventoryEvents.emptyDefault':
-    'ابدأ بإضافة أول حركة مخزون لتتبّع تغيّرات المخزون.',
+    'ستظهر هنا المشتريات ودفعات الإنتاج والمبيعات وعمليات الجرد.',
   'inventoryEvents.eventId': 'معرّف الحركة: {id}',
   'inventoryEvents.material': 'المادة',
   'inventoryEvents.costPerUnit': 'تكلفة الوحدة',

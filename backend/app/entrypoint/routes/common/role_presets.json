@@ -19,6 +19,7 @@
             "pricing",
             "processes",
             "purchase-orders",
+            "stock-counts",
             "transactions",
             "vehicles",
             "vendors",
@@ -79,9 +80,7 @@
                 "update"
             ],
             "inventory_event": [
-                "create",
-                "read",
-                "update"
+                "read"
             ],
             "invoice": [
                 "create",
@@ -125,6 +124,16 @@
             ],
             "quality_control": [
                 "read"
+            ],
+            "stock_count": [
+                "create",
+                "read",
+                "update"
+            ],
+            "stock_count_posting": [
+                "create",
+                "read",
+                "update"
             ],
             "task_execution": [
                 "create",
@@ -202,14 +211,10 @@
                 "update"
             ],
             "inventory": [
-                "create",
-                "read",
-                "update"
+                "read"
             ],
             "inventory_event": [
-                "create",
-                "read",
-                "update"
+                "read"
             ],
             "invoice": [
                 "create",
@@ -321,6 +326,7 @@
             "processes",
             "purchase-orders",
             "service-areas",
+            "stock-counts",
             "trips",
             "vehicles",
             "vendors",
@@ -333,6 +339,10 @@
                 "create",
                 "read",
                 "delete"
+            ],
+            "batch_output": [
+                "create",
+                "read"
             ],
             "customer": [
                 "read"
@@ -362,9 +372,7 @@
                 "update"
             ],
             "inventory_event": [
-                "create",
-                "read",
-                "update"
+                "read"
             ],
             "invoice": [
                 "read"
@@ -425,6 +433,16 @@
             ],
             "service_area": [
                 "read"
+            ],
+            "stock_count": [
+                "create",
+                "read",
+                "update"
+            ],
+            "stock_count_posting": [
+                "create",
+                "read",
+                "update"
             ],
             "task": [
                 "read"
@@ -487,6 +505,7 @@
             "processes",
             "purchase-orders",
             "service-areas",
+            "stock-counts",
             "trips",
             "vehicles",
             "vendors",
@@ -505,14 +524,11 @@
                 "read"
             ],
             "inventory": [
-                "create",
                 "read",
                 "update"
             ],
             "inventory_event": [
-                "create",
-                "read",
-                "update"
+                "read"
             ],
             "invoice": [
                 "read"
@@ -549,6 +565,11 @@
             ],
             "service_area": [
                 "read"
+            ],
+            "stock_count": [
+                "create",
+                "read",
+                "update"
             ],
             "task": [
                 "read"
@@ -641,14 +662,10 @@
                 "update"
             ],
             "inventory": [
-                "create",
-                "read",
-                "update"
+                "read"
             ],
             "inventory_event": [
-                "create",
-                "read",
-                "update"
+                "read"
             ],
             "invoice": [
                 "create",
@@ -784,14 +801,10 @@
                 "update"
             ],
             "inventory": [
-                "create",
-                "read",
-                "update"
+                "read"
             ],
             "inventory_event": [
-                "create",
-                "read",
-                "update"
+                "read"
             ],
             "invoice": [
                 "create",
@@ -927,14 +940,10 @@
                 "update"
             ],
             "inventory": [
-                "create",
-                "read",
-                "update"
+                "read"
             ],
             "inventory_event": [
-                "create",
-                "read",
-                "update"
+                "read"
             ],
             "invoice": [
                 "create",
@@ -1032,18 +1041,16 @@
             "materials",
             "processes",
             "purchase-orders",
+            "stock-counts",
             "warehouses"
         ],
         "endpoints": {
             "inventory": [
-                "create",
                 "read",
                 "update"
             ],
             "inventory_event": [
-                "create",
-                "read",
-                "update"
+                "read"
             ],
             "material": [
                 "read"
@@ -1060,6 +1067,11 @@
             "quality_control": [
                 "create",
                 "read"
+            ],
+            "stock_count": [
+                "create",
+                "read",
+                "update"
             ],
             "vehicle_inventory": [
                 "read"

@@ -40,8 +40,17 @@ SOURCE_LABELS = {
     "process": {"en": "Production", "ar": "إنتاج"},
     "purchase_order": {"en": "Purchase", "ar": "شراء"},
     "manual": {"en": "Manual entry", "ar": "إدخال يدوي"},
+    "stock_count": {"en": "Stock count", "ar": "جرد المخزون"},
     "other": {"en": "Other", "ar": "أخرى"},
 }
+ESTIMATED_LABEL = {"en": "estimated", "ar": "تقديري"}
+
+
+def _source_label(lot: dict) -> dict:
+    """Where the cost came from, said to be an estimate while its batch is not
+    measured. In the text, so the Excel and PDF exports carry it too."""
+    label = SOURCE_LABELS[lot["source"]]
+    return {k: f"{v} ({ESTIMATED_LABEL[k]})" for k, v in label.items()} if lot["estimated"] else label
 
 
 def margin_pct(price: Optional[float], cost: Optional[float]) -> Optional[float]:
@@ -114,6 +123,7 @@ def _lot_history(uow, material_uuids: list[str], target: Currency) -> dict[str, 
             sources.setdefault(inv_uuid, event_type)
 
     ctx = InventoryDomain.new_cost_context(currency=target)
+    estimated = InventoryDomain.estimated_lots(uow, ctx)
     out: dict[str, list[dict]] = defaultdict(list)
     for lot in lots:
         cost, original_qty = InventoryDomain._lot_cost_and_quantity(uow=uow, inventory_uuid=lot.uuid, ctx=ctx)
@@ -125,6 +135,7 @@ def _lot_history(uow, material_uuids: list[str], target: Currency) -> dict[str, 
             "cost": None if cost is None else round(float(cost), 4),
             "quantity": round(float(original_qty or 0), 3),
             "source": source if source in SOURCE_LABELS else "other",
+            "estimated": lot.uuid in estimated,
         })
     return out
 
@@ -155,7 +166,8 @@ def build_sku_cost_margin(uow, *, date_from: date, date_to: date, target: Curren
             "unit": m.measure_unit,
             "lots": len(history.get(m.uuid, [])),
             "cost_date": latest["date"] if latest else None,
-            "cost_source": SOURCE_LABELS[latest["source"]] if latest else None,
+            "cost_source": _source_label(latest) if latest else None,
+            "cost_is_estimated": bool(latest and latest["estimated"]),
             "latest_cost": None if cost is None else _r(cost),
             "previous_cost": _r(previous["cost"]) if previous else None,
             "cost_change": change_pct(cost, previous["cost"] if previous else None),
@@ -238,7 +250,7 @@ def build_sku_cost_history(uow, *, material_uuid: str, target: Currency, months:
         "sku": m.sku,
         "unit": m.measure_unit,
         "target_currency": target.value,
-        "lots": [{**lot, "source_label": SOURCE_LABELS[lot["source"]]} for lot in lots],
+        "lots": [{**lot, "source_label": _source_label(lot)} for lot in lots],
         "sales": sales,
         "unconverted": money.disclosure(),
     }

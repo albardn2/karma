@@ -182,6 +182,7 @@ def material_inventory_summary(uuid: str):
                 continue
             dto = InventoryRead.from_orm(inv)
             InventoryDomain.enrich_cost_per_unit(uow=uow, inventory_dto=dto, cost_ctx=cost_ctx)
+            dto.cost_is_estimated = dto.uuid in InventoryDomain.estimated_lots(uow, cost_ctx)
             lots.append({
                 "uuid": inv.uuid,
                 "lot_id": inv.lot_id,
@@ -189,6 +190,7 @@ def material_inventory_summary(uuid: str):
                 "current_quantity": qty,
                 "unit": inv.unit,
                 "cost_per_unit": dto.cost_per_unit,
+                "cost_is_estimated": dto.cost_is_estimated,
                 # every cost above is converted into the requested currency —
                 # no more guessing a label from the first costed event
                 "currency": cost_currency.value,

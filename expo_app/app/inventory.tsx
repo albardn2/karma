@@ -7,6 +7,7 @@ import { BottomNavigation } from '@/components/layout/BottomNavigation';
 import { CostCurrencyToggle, CostCcy } from '@/components/CostCurrencyToggle';
 import { FilterChip, ScrollingChipRow } from '@/components/FilterChips';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useHasEndpoint } from '@/hooks/useModuleAccess';
 import { apiCall, isOk } from '@/utils/api';
 import { money } from '@/utils/money';
 
@@ -18,6 +19,8 @@ interface SummaryLot {
   is_active: boolean;
   /** derived server-side, already converted into the requested reporting currency */
   cost_per_unit?: number | null;
+  /** from a batch whose output is not final yet, so this cost will still move */
+  cost_is_estimated?: boolean;
   value?: number | null;
   /** the lot sales and production draw from next (FIFO across every warehouse) */
   is_next_out: boolean;
@@ -64,6 +67,7 @@ const qty = (n: number) => (Number.isInteger(n) ? String(n) : Number(n).toFixed(
 export default function InventoryScreen() {
   const router = useRouter();
   const { t, te } = useLanguage();
+  const canAddStock = useHasEndpoint('inventory', 'create');
   const [ccy, setCcy] = useState<CostCcy>('USD');
   const [wh, setWh] = useState('');
   const [warehouses, setWarehouses] = useState<Array<{ uuid: string; name: string }>>([]);
@@ -141,6 +145,7 @@ export default function InventoryScreen() {
             {l.cost_per_unit != null
               ? `${money(l.cost_per_unit, ccy)}${unit ? `/${unit}` : ''} · ${t('inventory.valueOnHand')} ${money(l.value, ccy)}`
               : t('inventory.costUnknown')}
+            {l.cost_is_estimated ? ` · ${t('batchOutput.costEstimated')}` : ''}
           </ThemedText>
         )}
       </TouchableOpacity>
@@ -157,7 +162,7 @@ export default function InventoryScreen() {
         params={params}
         searchParam="search"
         searchPlaceholder={t('inventory.searchMaterial')}
-        onCreate={() => router.push('/inventory/add-stock')}
+        onCreate={canAddStock ? () => router.push('/inventory/add-stock') : undefined}
         header={
           <View style={styles.headerBlock}>
             <CostCurrencyToggle value={ccy} onChange={setCcy} testIDPrefix="inventory-list" />

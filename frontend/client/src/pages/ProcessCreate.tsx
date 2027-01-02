@@ -27,15 +27,17 @@ import {
   TableRow 
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
+import { useCompanyCan } from "@/hooks/use-can";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ProcessDiagram } from "@/components/processes/ProcessDiagram";
-import { ProcessType } from "@/types/process";
+import { OutputStatus, ProcessType } from "@/types/process";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 const processSchema = z.object({
   type: z.nativeEnum(ProcessType),
   notes: z.string().optional(),
+  output_status: z.enum(["estimated", "final"]),
   data: z.object({
     inputs: z.array(z.object({
       quantity: z.number().min(0.01, "Quantity must be greater than 0"),
@@ -57,11 +59,16 @@ export default function ProcessCreate() {
   const { t, te } = useLanguage();
   const [selectedMaterials, setSelectedMaterials] = useState<{[key: string]: any}>({});
 
+  // Without finalizing, an estimated batch would stay estimated for good, and its
+  // stock could not be written off. Asked of the company, not the user: an operator
+  // cannot finalize, but someone else there can.
+  const canEstimate = useCompanyCan()("batch_output", "create");
   const form = useForm<ProcessFormData>({
     resolver: zodResolver(processSchema),
     defaultValues: {
       type: ProcessType.COATED_PEANUT_BATCH,
       notes: "",
+      output_status: "estimated",
       data: {
         inputs: [{ material_uuid: "", quantity: 0 }],
         outputs: [{ material_uuid: "", quantity: 0 }],
@@ -124,6 +131,7 @@ export default function ProcessCreate() {
     form.reset({
       type: (preset.type as ProcessType) || ProcessType.COATED_PEANUT_BATCH,
       notes: preset.notes || "",
+      output_status: form.getValues("output_status"),
       data: {
         inputs: inputs.length ? inputs : [{ material_uuid: "", quantity: 0 }],
         outputs: outputs.length ? outputs : [{ material_uuid: "", quantity: 0 }],
@@ -183,6 +191,7 @@ export default function ProcessCreate() {
     // Clean up data - remove empty strings and convert to proper types
     const cleanData = {
       ...data,
+      output_status: canEstimate ? data.output_status : "final",
       notes: data.notes || undefined,
       data: {
         ...data.data,
@@ -518,6 +527,21 @@ export default function ProcessCreate() {
                 <Plus className="h-4 w-4 me-2" />
                 {t('processes.addOutput')}
               </Button>
+              {canEstimate && <div className="mt-6 space-y-2">
+                <Label>{t('batchOutput.statusLabel')}</Label>
+                <Select
+                  value={form.watch("output_status")}
+                  onValueChange={(value) => form.setValue("output_status", value as OutputStatus)}
+                >
+                  <SelectTrigger data-testid="select-output-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="estimated">{t('batchOutput.createEstimated')}</SelectItem>
+                    <SelectItem value="final">{t('batchOutput.createFinal')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>}
             </CardContent>
           </Card>
 

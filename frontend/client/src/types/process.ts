@@ -31,7 +31,11 @@ export interface ProcessBase {
   workflow_execution_uuid?: string;
 }
 
-export interface ProcessCreate extends ProcessBase {}
+export type OutputStatus = "estimated" | "final";
+
+export interface ProcessCreate extends ProcessBase {
+  output_status?: OutputStatus;
+}
 
 export interface ProcessUpdate {
   notes?: string;
@@ -41,6 +45,13 @@ export interface ProcessRead extends ProcessBase {
   uuid: string;
   created_at: string;
   is_deleted: boolean;
+  output_status?: OutputStatus;
+  output_history?: {
+    action: "created" | "finalized" | "reopened";
+    at: string;
+    by_name: string | null;
+    outputs: { material_uuid: string; quantity: number }[];
+  }[] | null;
 }
 
 export interface ProcessListParams {

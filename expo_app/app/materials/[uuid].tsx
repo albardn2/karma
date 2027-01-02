@@ -8,6 +8,8 @@ import { CostCurrencyToggle, CostCcy } from '@/components/CostCurrencyToggle';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { apiCall, isOk, apiErrorText } from '@/utils/api';
 import { useApiQuery } from '@/hooks/useApiQuery';
+import { useHasEndpoint } from '@/hooks/useModuleAccess';
+import { WriteOffSheet } from '@/components/ReasonSheet';
 import { formatMonthDayTime, formatNumericDate, parseTs, plainDate } from '@/utils/date';
 import { money } from '@/utils/money';
 
@@ -28,6 +30,8 @@ interface SummaryLot {
   current_quantity: number;
   unit?: string | null;
   cost_per_unit?: number | null;
+  /** from a batch whose output is not final yet, so this cost will still move */
+  cost_is_estimated?: boolean;
   currency?: string | null;
   created_at?: string | null;
   expiration_date?: string | null;
@@ -42,7 +46,7 @@ interface Summary {
 
 /**
  * A material: what it is, where its stock sits, how the level moved, and the writes
- * the web offers — delete, add stock, zero a lot out.
+ * the web offers — delete, add opening stock, write a lot off.
  *
  * The stock data comes from ONE call, /material/<uuid>/inventory-summary, which the
  * server computes: lots with their warehouse names already joined, costs converted
@@ -60,8 +64,7 @@ interface Summary {
  * one figure is legal — it is a conversion, not a cross-currency sum.
  *
  * Negative lots render red rather than being filtered: they are real (an over-issued
- * lot), and zero-out is exactly the corrective action for them — it writes the delta
- * the server computes, so a stale screen cannot overshoot.
+ * lot). A write-off or a stock count brings them back to zero.
  */
 export default function MaterialDetailScreen() {
   const { uuid } = useLocalSearchParams<{ uuid: string }>();
@@ -69,8 +72,10 @@ export default function MaterialDetailScreen() {
   const { t, tef } = useLanguage();
   const { width } = useWindowDimensions();
   const [ccy, setCcy] = useState<CostCcy>('USD');
+  const [writingOff, setWritingOff] = useState<SummaryLot | null>(null);
+  const canChangeStock = useHasEndpoint('inventory', 'create');
 
-  // Cached and kept fresh (useApiQuery): add-stock, zero-out or a sale anywhere shows
+  // Cached and kept fresh (useApiQuery): add-stock, a write-off or a sale anywhere shows
   // here when this screen is next in view. cost_currency is a reporting currency, not
   // a filter: every lot's cost is converted server-side at the rate nearest its own
   // events.
@@ -113,33 +118,6 @@ export default function MaterialDetailScreen() {
     ];
   })();
 
-  const zeroOut = (lot: SummaryLot) =>
-    Alert.alert(
-      t('materials.zeroOut'),
-      t('materials.zeroOutConfirm', { lot: lot.lot_id }),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('materials.zeroOut'),
-          style: 'destructive',
-          onPress: async () => {
-            // the delta is computed server-side from the lot's CURRENT quantity, so a
-            // stale screen cannot overshoot; a negative lot corrects upward
-            const res = await apiCall(`/inventory/${lot.uuid}/zero-out`, {
-              method: 'POST',
-              body: JSON.stringify({}),
-            });
-            // on success the write itself refreshes the summary
-            if (!isOk(res.status))
-              Alert.alert(
-                t('materials.zeroOutFailed'),
-                apiErrorText(res.error, t('form.tryAgain')),
-              );
-          },
-        },
-      ],
-    );
-
   const removeMaterial = async (x: Material) => {
     const res = await apiCall(`/material/${x.uuid}`, { method: 'DELETE' });
     if (isOk(res.status)) {
@@ -158,156 +136,163 @@ export default function MaterialDetailScreen() {
   };
 
   return (
-    <ModuleDetailScreen<Material>
-      module="materials"
-      title={t('menu.materials')}
-      endpoint={`/material/${uuid}`}
-      heading={(x) => x.name}
-      rows={(x): DetailRow[] => [
-        [t('materials.sku'), x.sku || '—'],
-        [t('materials.unit'), x.measure_unit || '—'],
-        [t('materials.type'), x.type ? tef(x.type) : '—'],
-        [
-          t('materials.onHand'),
-          lots == null ? '…' : `${qty(onHand)}${x.measure_unit ? ` ${x.measure_unit}` : ''}`,
-        ],
-        [t('materials.avgCost'), weighted == null ? '—' : money(weighted, ccy)],
-        // parsed as UTC (append-Z): the column is naive UTC, and a bare new Date()
-        // reads it as local, shifting the shown date by the viewer's offset
-        [t('materials.created'), formatNumericDate(parseTs(x.created_at))],
-        [t('materials.uuid'), x.uuid],
-      ]}
-      sections={[
-        {
-          title: t('materials.lots'),
-          isEmpty: () => !lots?.length,
-          emptyText: t('materials.noLots'),
-          render: (x) => (
-            <>
-              {/* one shared toggle, same control as the lot screens */}
-              <View style={styles.ccyRow}>
-                <CostCurrencyToggle value={ccy} onChange={setCcy} testIDPrefix="material" />
-              </View>
-              {(lots ?? []).map((l) => {
-                const value =
-                  l.cost_per_unit != null
-                    ? Number(l.current_quantity) * Number(l.cost_per_unit)
-                    : null;
-                return (
-                  <View key={l.uuid} style={styles.lot}>
-                    <View style={styles.lotLeft}>
-                      <ThemedText style={styles.lotWarehouse} numberOfLines={1}>
-                        {l.warehouse_name || t('materials.unknownWarehouse')}
-                      </ThemedText>
-                      <ThemedText style={styles.lotMeta} numberOfLines={1}>
-                        {l.lot_id}
-                        {l.cost_per_unit != null
-                          ? ` · ${money(l.cost_per_unit, l.currency ?? ccy)}/${l.unit ?? x.measure_unit ?? ''}`
-                          : ` · ${t('materials.noCost')}`}
-                        {value != null
-                          ? ` · ${t('materials.stockValue')} ${money(value, ccy)}`
-                          : ''}
-                      </ThemedText>
-                      {(l.created_at || l.expiration_date) && (
+    <>
+      <ModuleDetailScreen<Material>
+        module="materials"
+        title={t('menu.materials')}
+        endpoint={`/material/${uuid}`}
+        heading={(x) => x.name}
+        rows={(x): DetailRow[] => [
+          [t('materials.sku'), x.sku || '—'],
+          [t('materials.unit'), x.measure_unit || '—'],
+          [t('materials.type'), x.type ? tef(x.type) : '—'],
+          [
+            t('materials.onHand'),
+            lots == null ? '…' : `${qty(onHand)}${x.measure_unit ? ` ${x.measure_unit}` : ''}`,
+          ],
+          [t('materials.avgCost'), weighted == null ? '—' : money(weighted, ccy)],
+          // parsed as UTC (append-Z): the column is naive UTC, and a bare new Date()
+          // reads it as local, shifting the shown date by the viewer's offset
+          [t('materials.created'), formatNumericDate(parseTs(x.created_at))],
+          [t('materials.uuid'), x.uuid],
+        ]}
+        sections={[
+          {
+            title: t('materials.lots'),
+            isEmpty: () => !lots?.length,
+            emptyText: t('materials.noLots'),
+            render: (x) => (
+              <>
+                {/* one shared toggle, same control as the lot screens */}
+                <View style={styles.ccyRow}>
+                  <CostCurrencyToggle value={ccy} onChange={setCcy} testIDPrefix="material" />
+                </View>
+                {(lots ?? []).map((l) => {
+                  const value =
+                    l.cost_per_unit != null
+                      ? Number(l.current_quantity) * Number(l.cost_per_unit)
+                      : null;
+                  return (
+                    <View key={l.uuid} style={styles.lot}>
+                      <View style={styles.lotLeft}>
+                        <ThemedText style={styles.lotWarehouse} numberOfLines={1}>
+                          {l.warehouse_name || t('materials.unknownWarehouse')}
+                        </ThemedText>
                         <ThemedText style={styles.lotMeta} numberOfLines={1}>
-                          {l.created_at
-                            ? `${t('inventory.received')} ${plainDate(l.created_at.slice(0, 10))}`
-                            : ''}
-                          {l.created_at && l.expiration_date ? ' · ' : ''}
-                          {l.expiration_date
-                            ? `${t('inventory.expiry')} ${plainDate(
-                                l.expiration_date.slice(0, 10),
-                              )}`
+                          {l.lot_id}
+                          {l.cost_per_unit != null
+                            ? ` · ${money(l.cost_per_unit, l.currency ?? ccy)}/${l.unit ?? x.measure_unit ?? ''}`
+                            : ` · ${t('materials.noCost')}`}
+                          {value != null
+                            ? ` · ${t('materials.stockValue')} ${money(value, ccy)}`
                             : ''}
                         </ThemedText>
-                      )}
-                    </View>
-                    <View style={styles.lotRight}>
-                      <ThemedText
-                        style={[
-                          styles.lotQty,
-                          Number(l.current_quantity) <= 0 && styles.lotQtyBad,
-                        ]}
-                      >
-                        {qty(Number(l.current_quantity))}
-                        {l.unit ? ` ${l.unit}` : ''}
-                      </ThemedText>
-                      {/* a bordered pill, not bare red text: as a plain label it read
-                          as a status word rather than something you could tap */}
-                      <TouchableOpacity
-                        style={styles.zeroOutBtn}
-                        onPress={() => zeroOut(l)}
-                        hitSlop={8}
-                        testID={`zero-out-${l.uuid}`}
-                      >
-                        <ThemedText style={styles.zeroOut}>
-                          {t('materials.zeroOut')}
+                        {l.cost_is_estimated && (
+                          <ThemedText style={styles.estimated}>{t('batchOutput.costEstimated')}</ThemedText>
+                        )}
+                        {(l.created_at || l.expiration_date) && (
+                          <ThemedText style={styles.lotMeta} numberOfLines={1}>
+                            {l.created_at
+                              ? `${t('inventory.received')} ${plainDate(l.created_at.slice(0, 10))}`
+                              : ''}
+                            {l.created_at && l.expiration_date ? ' · ' : ''}
+                            {l.expiration_date
+                              ? `${t('inventory.expiry')} ${plainDate(
+                                  l.expiration_date.slice(0, 10),
+                                )}`
+                              : ''}
+                          </ThemedText>
+                        )}
+                      </View>
+                      <View style={styles.lotRight}>
+                        <ThemedText
+                          style={[
+                            styles.lotQty,
+                            Number(l.current_quantity) <= 0 && styles.lotQtyBad,
+                          ]}
+                        >
+                          {qty(Number(l.current_quantity))}
+                          {l.unit ? ` ${l.unit}` : ''}
                         </ThemedText>
-                      </TouchableOpacity>
+                        {/* a bordered pill, not bare red text: as a plain label it read
+                            as a status word rather than something you could tap */}
+                        {canChangeStock && (
+                          <TouchableOpacity
+                            style={styles.writeOffBtn}
+                            onPress={() => setWritingOff(l)}
+                            hitSlop={8}
+                            testID={`write-off-${l.uuid}`}
+                          >
+                            <ThemedText style={styles.writeOff}>{t('writeOff.action')}</ThemedText>
+                          </TouchableOpacity>
+                        )}
+                      </View>
                     </View>
-                  </View>
-                );
-              })}
-              {unpricedCount > 0 && (
-                <ThemedText style={styles.note}>
-                  {t('materials.unpricedNote', { count: unpricedCount })}
-                </ThemedText>
-              )}
-            </>
-          ),
-        },
-        {
-          title: t('materials.stockOverTime'),
-          isEmpty: () => !(summary?.events ?? []).length,
-          emptyText: t('materials.noEvents'),
-          render: () => (
-            <LineChart series={series} width={width - 72} step />
-          ),
-        },
-      ]}
-      actions={[
-        {
-          label: t('inventory.addStock'),
-          testID: 'material-add-stock',
-          onPress: (x) =>
-            router.push({
-              pathname: '/materials/add-stock',
-              params: { material_uuid: x.uuid, material_name: x.name ?? '' },
-            }),
-        },
-        {
-          label: t('detail.edit'),
-          testID: 'material-edit',
-          onPress: (x) =>
-            router.push({
-              pathname: '/materials/create',
-              params: {
-                uuid: x.uuid,
-                name: x.name ?? '',
-                sku: x.sku ?? '',
-                type: x.type ?? '',
-                measure_unit: x.measure_unit ?? '',
-                description: x.description ?? '',
-              },
-            }),
-        },
-        {
-          label: t('detail.delete'),
-          destructive: true,
-          confirmText: t('materials.deleteConfirm'),
-          testID: 'material-delete',
-          onPress: removeMaterial,
-        },
-      ]}
-      footer={(x) =>
-        x.description ? (
-          <View style={styles.descBlock}>
-            <ThemedText style={styles.descTitle}>{t('materials.description')}</ThemedText>
-            <ThemedText style={styles.desc}>{x.description}</ThemedText>
-          </View>
-        ) : null
-      }
-    />
+                  );
+                })}
+                {unpricedCount > 0 && (
+                  <ThemedText style={styles.note}>
+                    {t('materials.unpricedNote', { count: unpricedCount })}
+                  </ThemedText>
+                )}
+              </>
+            ),
+          },
+          {
+            title: t('materials.stockOverTime'),
+            isEmpty: () => !(summary?.events ?? []).length,
+            emptyText: t('materials.noEvents'),
+            render: () => (
+              <LineChart series={series} width={width - 72} step />
+            ),
+          },
+        ]}
+        actions={[
+          {
+            label: t('openingStock.add'),
+            testID: 'material-add-stock',
+            visible: () => canChangeStock,
+            onPress: (x) =>
+              router.push({
+                pathname: '/inventory/add-stock',
+                params: { material_uuid: x.uuid, material_name: x.name ?? '' },
+              }),
+          },
+          {
+            label: t('detail.edit'),
+            testID: 'material-edit',
+            onPress: (x) =>
+              router.push({
+                pathname: '/materials/create',
+                params: {
+                  uuid: x.uuid,
+                  name: x.name ?? '',
+                  sku: x.sku ?? '',
+                  type: x.type ?? '',
+                  measure_unit: x.measure_unit ?? '',
+                  description: x.description ?? '',
+                },
+              }),
+          },
+          {
+            label: t('detail.delete'),
+            destructive: true,
+            confirmText: t('materials.deleteConfirm'),
+            testID: 'material-delete',
+            onPress: removeMaterial,
+          },
+        ]}
+        footer={(x) =>
+          x.description ? (
+            <View style={styles.descBlock}>
+              <ThemedText style={styles.descTitle}>{t('materials.description')}</ThemedText>
+              <ThemedText style={styles.desc}>{x.description}</ThemedText>
+            </View>
+          ) : null
+        }
+      />
+      {writingOff && <WriteOffSheet lot={writingOff} onClose={() => setWritingOff(null)} />}
+    </>
   );
 }
 
@@ -327,7 +312,8 @@ const styles = StyleSheet.create({
   lotRight: { alignItems: 'flex-end', gap: 3 },
   lotQty: { fontSize: 14, fontWeight: '700', color: '#1f2937' },
   lotQtyBad: { color: '#991b1b' },
-  zeroOutBtn: {
+  estimated: { fontSize: 11, fontWeight: '600', color: '#92400e', marginTop: 1 },
+  writeOffBtn: {
     marginTop: 4,
     borderWidth: 1,
     borderColor: '#fecaca',
@@ -336,7 +322,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  zeroOut: { fontSize: 12, fontWeight: '700', color: '#dc2626' },
+  writeOff: { fontSize: 12, fontWeight: '700', color: '#dc2626' },
   note: { fontSize: 11, opacity: 0.6, marginTop: 8, fontStyle: 'italic' },
   descBlock: { marginTop: 22 },
   descTitle: { fontSize: 15, fontWeight: '700', marginBottom: 8 },

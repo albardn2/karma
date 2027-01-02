@@ -63,8 +63,11 @@ ROLE_ALIASES = {
 ROLE_OVERRIDES = {
     "warehouse_keeper": {
         "warehouse": ["create", "read", "update"],
-        "inventory": ["create", "read", "update"],
-        "inventory_event": ["create", "read", "update"],
+        # they count stock; opening stock, write-offs and posting are for the
+        # people who answer for its value
+        "inventory": ["read", "update"],
+        "inventory_event": ["read"],
+        "stock_count": ["create", "read", "update"],
         "vehicle_inventory": ["read"],
         "vehicle_inventory_event": ["create", "read"],
         # read-only on what stock is ABOUT: they count and move it, they do not
@@ -90,6 +93,7 @@ MODULE_RESOURCE = {
     "trips": "trip", "financial-accounts": "financial_account",
     "materials": "material", "pricing": "pricing", "fixed-assets": "fixed_asset",
     "inventory": "inventory", "inventory-events": "inventory_event",
+    "stock-counts": "stock_count",
     "service-areas": "service_area", "purchase-orders": "purchase_order",
     "customer-orders": "customer_order", "payments": "payment",
     "payouts": "payout", "expenses": "expense", "transactions": "transaction",

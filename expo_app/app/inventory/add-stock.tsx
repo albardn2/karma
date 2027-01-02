@@ -4,24 +4,16 @@ import { ModuleForm, FormField } from '@/components/ModuleForm';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 /**
- * Create a lot with its opening quantity, from the inventory module.
+ * Add opening stock: a lot, its quantity and its cost in one request. The one form for
+ * stock that no purchase order or batch brought in.
  *
- * The third add-stock screen, and the only one with both pickers: the warehouse variant
- * fixes the warehouse, the material variant fixes the material, and from the inventory
- * list neither is fixed. It also accepts either as a router param so the lot detail can
- * pre-fill both sides.
+ * Opened from a warehouse, a material or a lot, what that screen already knows arrives
+ * as params and is filled in; from the inventory list both sides are picked.
  *
- * It posts to manual-add rather than the plain create, and that is the whole reason this
- * screen exists rather than wiring the web's "Add Inventory" dialog. The plain create
- * takes no quantity and no cost, so it makes a lot at zero with no cost — and because the
- * lot number is unique globally and forever, with no account scoping and no exemption for
- * soft-deleted rows, a throwaway lot burns that number permanently. manual-add writes the
- * lot and its opening movement in one transaction.
- *
- * lot_id is optional, as everywhere else: left empty, the server generates one that is
- * unique even for two lots added in the same second.
+ * Cost and currency are required: stock without a cost makes every margin it touches
+ * wrong, and free goods are entered as 0.
  */
-export default function InventoryAddStockScreen() {
+export default function AddOpeningStockScreen() {
   const { material_uuid, material_name, warehouse_uuid, warehouse_name } =
     useLocalSearchParams<{
       material_uuid?: string;
@@ -63,30 +55,31 @@ export default function InventoryAddStockScreen() {
       pickerInitialLabel: warehouse_name || undefined,
     },
     { name: 'quantity', label: t('inventory.quantity'), required: true, kind: 'number', min: 0.0001 },
-    // required, not optional: see the docstring — the generated ids collide
-    { name: 'lot_id', label: t('inventory.lotId') },
-    { name: 'cost_per_unit', label: t('inventory.costPerUnit'), kind: 'number', min: 0 },
+    {
+      name: 'cost_per_unit',
+      label: t('inventory.costPerUnit'),
+      placeholder: t('openingStock.costHint'),
+      required: true,
+      kind: 'number',
+      min: 0,
+    },
     {
       name: 'currency',
       label: t('financialAccounts.currency'),
+      required: true,
       kind: 'select',
       options: ['USD', 'SYP'].map((v) => ({ value: v, label: tef(v) })),
-      // a cost without a currency is the one combination the server refuses, and it
-      // answers with a 400 rather than a field-level 422 — so require it here instead
-      required: false,
     },
-    {
-      name: 'expiration_date',
-      label: t('inventory.expiry'),
-      placeholder: 'YYYY-MM-DD',
-    },
+    { name: 'lot_id', label: t('inventory.lotId'), placeholder: t('openingStock.lotEmpty') },
+    { name: 'expiration_date', label: t('inventory.expiry'), kind: 'date' },
     { name: 'notes', label: t('inventory.notes'), kind: 'multiline' },
   ];
 
   return (
     <ModuleForm
       module="inventory"
-      title={t('inventory.addLot')}
+      title={t('openingStock.add')}
+      note={t('openingStock.hint')}
       fields={fields}
       initial={{
         material_uuid: material_uuid ?? '',
@@ -97,9 +90,7 @@ export default function InventoryAddStockScreen() {
         // NAIVE local midnight, no Z and no offset: on this route an offset is
         // honoured, so +03:00 midnight stores as the previous day's 21:00 and the
         // expiry silently reads a day early
-        if (typeof out.expiration_date === 'string' && out.expiration_date.trim()) {
-          out.expiration_date = `${out.expiration_date.trim()}T00:00:00`;
-        }
+        if (out.expiration_date) out.expiration_date = `${out.expiration_date}T00:00:00`;
         return out;
       }}
       method="POST"

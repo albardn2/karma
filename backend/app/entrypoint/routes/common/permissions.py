@@ -117,12 +117,13 @@ METHOD_ACTIONS = {
 # every resource blueprint that can be granted per-CRUD (all registered
 # blueprints except `auth` — user management stays admin-only)
 RESOURCES = [
-    "attendance", "balance_sheet_snapshot", "credit_note_item", "customer", "customer_order", "customer_order_item",
+    "attendance", "balance_sheet_snapshot", "batch_output", "credit_note_item", "customer", "customer_order", "customer_order_item",
     "dashboard", "debit_note_item", "employee", "exchange_rate", "expense",
     "financial_account", "fixed_asset", "inventory", "inventory_event",
     "invoice", "invoice_item", "invoice_template", "location", "material", "payment", "payout",
     "pricing", "process", "process_template", "purchase_order", "routing_strategy",
-    "purchase_order_item", "quality_control", "service_area", "task",
+    "purchase_order_item", "quality_control", "service_area",
+    "stock_count", "stock_count_posting", "task",
     "task_execution", "transaction", "trip", "trip_stop", "vehicle",
     "vehicle_inventory", "vehicle_inventory_event", "vendor", "warehouse",
     "workflow", "workflow_execution",
@@ -133,7 +134,7 @@ RESOURCES = [
 MODULES = [
     "dashboard", "customers", "vendors", "warehouses", "employees", "users",
     "vehicles", "trips", "financial-accounts", "materials", "pricing",
-    "fixed-assets", "inventory", "inventory-events", "service-areas",
+    "fixed-assets", "inventory", "inventory-events", "stock-counts", "service-areas",
     "purchase-orders", "customer-orders", "payments", "payouts", "expenses",
     "transactions", "exchange-rates", "credit-note-items", "debit-note-items", "processes",
     "workflows", "workflow-execution", "live-map", "location-tracking", "hr",

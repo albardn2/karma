@@ -1,11 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+import React, { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ModuleDetailScreen, DetailAction, DetailRow } from '@/components/ModuleDetailScreen';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useAuth } from '@/contexts/AuthContext';
-import { apiCall, isOk, apiErrorText } from '@/utils/api';
+import { useHasModule } from '@/hooks/useModuleAccess';
 import { formatMonthDayTime, parseTs } from '@/utils/date';
 import { money } from '@/utils/money';
 
@@ -21,29 +19,22 @@ interface InventoryEvent {
   currency?: string | null;
   affect_original?: boolean | null;
   inventory_uuid?: string | null;
+  reason?: string | null;
+  stock_count_uuid?: string | null;
 }
 
 /**
  * One stock movement — the row that explains why a lot's quantity is what it is.
  *
- * Rewritten onto ModuleDetailScreen for the same reason the lot screen was: the previous
- * version hand-rolled its own chrome and so had nowhere to put an action.
- *
- * EDITING IS LIMITED TO MANUAL MOVEMENTS, matching both the web and the server: a sale or
- * a purchase-order movement is a consequence of that order, and the update DTO rejects
- * event_type, inventory_uuid, material_uuid and created_at outright — so a movement can
- * never be retyped or moved to another lot.
- *
- * Deleting a movement is admin-only and genuinely changes the lot's quantity, since the
- * quantity is the sum of its movements. That is why it is the documented undo for a
- * zero-out, and why the confirm says the balance will move rather than pretending this is
- * a tidy-up.
+ * Read-only: stock changes through purchase orders, batches, sales, stock counts and
+ * write-offs, each of which can be undone where it was made. Editing or deleting one
+ * movement here would leave that record saying something else.
  */
 export default function MovementDetailScreen() {
   const { uuid } = useLocalSearchParams<{ uuid: string }>();
   const router = useRouter();
   const { t, tef } = useLanguage();
-  const { isAdmin } = useAuth();
+  const canSeeCounts = useHasModule('stock-counts');
   const [reloadKey, setReloadKey] = useState(0);
 
   useFocusEffect(
@@ -56,19 +47,10 @@ export default function MovementDetailScreen() {
   const qty = (n?: number | null) =>
     n == null ? '—' : Number.isInteger(n) ? String(n) : Number(n).toFixed(2);
 
-  const remove = async () => {
-    const res = await apiCall(`/inventory-event/${uuid}`, { method: 'DELETE' });
-    if (isOk(res.status)) router.back();
-    else
-      Alert.alert(
-        t('inventoryEvents.deleteFailed'),
-        apiErrorText(res.error, t('form.tryAgain')),
-      );
-  };
-
   const rows = (e: InventoryEvent): DetailRow[] => {
     return [
       [t('inventoryEvents.type'), e.event_type ? tef(e.event_type) : '—'],
+      ...(e.reason ? [[t('stockCount.reason'), t(`stockReason.${e.reason}`)] as DetailRow] : []),
       [t('inventory.material'), e.material_name || t('inventory.unknownMaterial')],
       [t('inventory.lotId'), e.lot_id || '—'],
       [
@@ -97,30 +79,10 @@ export default function MovementDetailScreen() {
       onPress: (e) => router.push(`/inventory/${e.inventory_uuid}`),
     },
     {
-      label: t('detail.edit'),
-      testID: 'movement-edit',
-      // only a manual movement is editable — the server rejects the rest by omission
-      visible: (e) => e.event_type === 'manual',
-      onPress: (e) =>
-        router.push({
-          pathname: '/inventory-events/edit',
-          params: {
-            uuid: e.uuid,
-            quantity: String(e.quantity ?? ''),
-            cost_per_unit: e.cost_per_unit != null ? String(e.cost_per_unit) : '',
-            currency: e.currency ?? '',
-            affect_original: String(!!e.affect_original),
-            notes: e.notes ?? '',
-          },
-        }),
-    },
-    {
-      label: t('detail.delete'),
-      destructive: true,
-      confirmText: t('inventoryEvents.deleteConfirm'),
-      testID: 'movement-delete',
-      visible: () => isAdmin,
-      onPress: remove,
+      label: t('stockCount.openCount'),
+      testID: 'movement-view-count',
+      visible: (e) => !!e.stock_count_uuid && canSeeCounts,
+      onPress: (e) => router.push(`/stock-counts/${e.stock_count_uuid}`),
     },
   ];
 

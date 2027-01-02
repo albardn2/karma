@@ -45,9 +45,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { BatchOutputCard } from "@/components/processes/BatchOutputCard";
 import { ProcessDiagram } from "@/components/processes/ProcessDiagram";
 import { ProcessRead } from "@/types/process";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiErrorMessage, apiRequest, queryClient } from "@/lib/queryClient";
+import { refreshStock } from "@/lib/stock";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 const editSchema = z.object({
@@ -122,13 +124,13 @@ export default function ProcessDetail() {
         title: t('processes.deletedSuccess'),
         description: t('processes.deletedSuccessDesc'),
       });
-      queryClient.invalidateQueries({ queryKey: ["/process/"] });
+      refreshStock();
       setLocation("/processes");
     },
     onError: (error: any) => {
       toast({
         title: t('processes.deleteError'),
-        description: error.message || t('processes.deleteErrorDesc'),
+        description: apiErrorMessage(error, t('processes.deleteErrorDesc')),
         variant: "destructive",
       });
     },
@@ -300,6 +302,8 @@ export default function ProcessDetail() {
         </div>
 
         <div className="space-y-6">
+          <BatchOutputCard process={process} />
+
           {/* Process Information */}
           <Card>
             <CardHeader>
