@@ -91,3 +91,18 @@ export function useHasEndpoint(
   const verbs = endpoints[resource];
   return Array.isArray(verbs) && verbs.includes(verb);
 }
+
+/**
+ * Whether the company's feature cap allows a verb, whoever is signed in. For what
+ * someone else in the company will have to do later.
+ */
+export function useCompanyHasEndpoint(
+  resource: string,
+  verb: 'create' | 'read' | 'update' | 'delete',
+): boolean {
+  const { user } = useAuth();
+  // null is a company without a cap
+  if (!user?.account_permissions) return true;
+  const verbs = user.account_permissions.endpoints?.[resource];
+  return Array.isArray(verbs) && verbs.includes(verb);
+}

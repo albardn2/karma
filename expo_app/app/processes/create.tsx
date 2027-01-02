@@ -18,7 +18,7 @@ import { PickerField } from '@/components/PickerField';
 import { FilterChip, ScrollingChipRow } from '@/components/FilterChips';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useHasEndpoint } from '@/hooks/useModuleAccess';
+import { useCompanyHasEndpoint, useHasEndpoint } from '@/hooks/useModuleAccess';
 import { apiCall, isOk, apiErrorText } from '@/utils/api';
 import {
   availableOf,
@@ -215,6 +215,10 @@ export default function ProcessCreateScreen() {
   const [showProblems, setShowProblems] = useState(false);
   const [saving, setSaving] = useState(false);
   // prefill
+  // Without finalizing, an estimated batch would stay estimated for good, and its
+  // stock could not be written off. Asked of the company, not the user: an operator
+  // cannot finalize, but someone else there can.
+  const canEstimate = useCompanyHasEndpoint('batch_output', 'create');
   const canReadTpl = useHasEndpoint('process_template', 'read');
   const canWriteTpl = useHasEndpoint('process_template', 'create');
   const canDeleteTpl = useHasEndpoint('process_template', 'delete');
@@ -415,7 +419,7 @@ export default function ProcessCreateScreen() {
     try {
       const body: Record<string, unknown> = {
         type,
-        output_status: outputStatus,
+        output_status: canEstimate ? outputStatus : 'final',
         data: {
           inputs: merged.map((m) => ({
             material_uuid: m.material_uuid,
@@ -929,6 +933,7 @@ export default function ProcessCreateScreen() {
               <ThemedText style={styles.addText}>+ {t('processes.addOutput')}</ThemedText>
             </TouchableOpacity>
 
+            {canEstimate && (<>
             <ThemedText style={[styles.label, styles.spaced]}>{t('batchOutput.statusLabel')}</ThemedText>
             <View style={styles.statusRow}>
               {(['estimated', 'final'] as const).map((s) => (
@@ -944,6 +949,7 @@ export default function ProcessCreateScreen() {
             <ThemedText style={styles.hint}>
               {t(outputStatus === 'estimated' ? 'batchOutput.createEstimated' : 'batchOutput.createFinal')}
             </ThemedText>
+            </>)}
 
             {/* the consequence, on screen before the confirm rather than only inside it */}
             {!!consequence.taken.length && (

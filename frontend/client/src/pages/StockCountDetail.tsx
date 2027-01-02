@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useIsMutating, useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
 import { ArrowLeft, Check, Loader2, RotateCcw } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -176,6 +176,9 @@ function CountSheet({ uuid, lines, open }: { uuid: string; lines: CountLine[]; o
   );
 }
 
+/** Marks the saves of one count, so posting can wait for them. */
+const saveKey = (countUuid: string) => ["stock-count-save", countUuid];
+
 /** Saves as soon as the field is left: the books are read at that moment, so the
  *  closer it is to the counting, the fewer sales fall in between. */
 function CountRow({ countUuid, line, open }: { countUuid: string; line: CountLine; open: boolean }) {
@@ -183,8 +186,11 @@ function CountRow({ countUuid, line, open }: { countUuid: string; line: CountLin
   const saved = line.counted_quantity == null ? "" : String(line.counted_quantity);
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? saved;
+  // the draft being saved, so leaving the page does not send it a second time
+  const sending = useRef<string | null>(null);
 
   const save = useMutation({
+    mutationKey: saveKey(countUuid),
     mutationFn: (quantity: number | null) =>
       apiRequest(`/stock-count/${countUuid}/lines`, {
         method: "PUT",
@@ -197,6 +203,9 @@ function CountRow({ countUuid, line, open }: { countUuid: string; line: CountLin
       setDraft((d) => (d == null || quantity === null || parseQty(d) === quantity ? null : d));
     },
     onError: (e) => toast({ title: t("stockCount.notSaved"), description: apiErrorMessage(e), variant: "destructive" }),
+    onSettled: () => {
+      sending.current = null;
+    },
   });
 
   const commit = () => {
@@ -206,8 +215,17 @@ function CountRow({ countUuid, line, open }: { countUuid: string; line: CountLin
       toast({ title: t("stockCount.badQuantity"), variant: "destructive" });
       return;
     }
+    sending.current = draft;
     save.mutate(n);
   };
+
+  // Opening the review tab removes the field before it loses focus, so blur never
+  // fires: a typed count was dropped, and a corrected one left the old number to post.
+  const leave = useRef(() => {});
+  leave.current = () => {
+    if (draft !== sending.current) commit();
+  };
+  useEffect(() => () => leave.current(), []);
 
   return (
     <div className="flex flex-wrap items-center gap-3 p-3" data-testid={`count-row-${line.material_uuid}`}>
@@ -257,6 +275,8 @@ function ReviewSheet({ uuid }: { uuid: string }) {
   const { t, te } = useLanguage();
   const can = useCan();
   const [currency, setCurrency] = useState<CostCurrency>("SYP");
+  // the last count may still be saving when this tab opens
+  const savingCount = useIsMutating({ mutationKey: saveKey(uuid) }) > 0;
   const { data, error } = useQuery<Review>({
     queryKey: ["/stock-count-posting/", uuid, currency],
     queryFn: () => apiRequest(`/stock-count-posting/${uuid}?cost_currency=${currency}`),
@@ -377,7 +397,7 @@ function ReviewSheet({ uuid }: { uuid: string }) {
             body={t("stockCount.postBody")}
             action={t("stockCount.post")}
             onConfirm={() => act.mutate("post")}
-            disabled={!data.can_post || act.isPending}
+            disabled={!data.can_post || savingCount || act.isPending}
             testId="post-count"
           />
         )}
